@@ -1,0 +1,22 @@
+# CI only (used through COMPOSE_FILE in .github/workflows/tests.yml).
+# ICMP from a GitHub-hosted runner to the public internet works on some runs and not on others, so the three
+# "internet" ping targets are containers on the compose network: they always answer. The Docker bridge
+# (192.168.1.1) is the gateway. DNS and HTTP probes still go to the real internet (UDP/TCP, which runners allow).
+services:
+  net1: &target
+    image: busybox:1.37
+    command: ["tail", "-f", "/dev/null"]
+    networks:
+      default: {ipv4_address: 192.168.1.21}
+  net2:
+    <<: *target
+    networks:
+      default: {ipv4_address: 192.168.1.22}
+  net3:
+    <<: *target
+    networks:
+      default: {ipv4_address: 192.168.1.23}
+networks:
+  default:
+    ipam:
+      config: [{subnet: 192.168.1.0/24}]
