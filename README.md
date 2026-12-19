@@ -3,7 +3,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
-    <img src="docs/assets/hero-light.svg" width="640" height="352" alt="Two latency traces, one for the internet and one for the router. The internet trace spikes, then stops answering for several rounds, shown as failed probes in an outage band, while the router keeps answering. The verdict is ISP.">
+    <img src="docs/assets/hero-light.svg" width="640" alt="Two latency traces, one for the internet and one for the router. The internet trace spikes, then stops answering for several rounds, shown as failed probes in an outage band, while the router keeps answering. The verdict is ISP.">
   </picture>
   <br><br>
   <a href="https://github.com/yrafique/Network-Tools-Home-Connection-Monitor/actions/workflows/tests.yml"><img src="https://github.com/yrafique/Network-Tools-Home-Connection-Monitor/actions/workflows/tests.yml/badge.svg" alt="Tests"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue" alt="Licence: MIT"></a> <a href="#install"><img src="https://img.shields.io/badge/Docker-one_container-2496ED?logo=docker&amp;logoColor=white" alt="Docker: one container"></a> <a href="#platform-notes"><img src="https://img.shields.io/badge/runs_on-Linux_%C2%B7_Raspberry_Pi_%C2%B7_macOS_%C2%B7_Windows-555" alt="Runs on Linux, Raspberry Pi, macOS and Windows"></a>
@@ -110,7 +110,7 @@ macOS and Windows (Docker Desktop). Prometheus keeps 30 days of history.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/local-or-isp-dark.svg">
-    <img src="docs/assets/local-or-isp-light.svg" width="640" height="638" alt="The monitor pings the router, and pings 1.1.1.1, 8.8.8.8 and 9.9.9.9 and times DNS and HTTP on the internet side. Router and internet answer: all good. Router answers, internet does not: ISP. Router does not answer: local network, and the internet cannot be judged.">
+    <img src="docs/assets/local-or-isp-light.svg" width="640" alt="The monitor pings the router, and pings 1.1.1.1, 8.8.8.8 and 9.9.9.9 and times DNS and HTTP on the internet side. Router and internet answer: all good. Router answers, internet does not: ISP. Router does not answer: local network, and the internet cannot be judged.">
   </picture>
 </p>
 
@@ -160,7 +160,7 @@ The monitor pings your router as well as the internet, so it can tell whose side
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
-    <img src="docs/assets/architecture-light.svg" width="640" height="606" alt="One Docker container; supervisord runs five programs. The monitor and the network scan feed Prometheus, which feeds Grafana; the settings page edits .env; history and the outage log live in the data volume at /data. Ports in the table below.">
+    <img src="docs/assets/architecture-light.svg" width="640" alt="One Docker container; supervisord runs five programs. The monitor and the network scan feed Prometheus, which feeds Grafana; the settings page edits .env; history and the outage log live in the data volume at /data. Ports in the table below.">
   </picture>
 </p>
 
