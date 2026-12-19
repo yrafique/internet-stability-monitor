@@ -1,0 +1,30 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: cp .env.example .env && docker compose up -d --build
+      - name: unit tests and Prometheus rule tests
+        run: |
+          sh tests/run_unit.sh
+          docker run --rm -v "$PWD/config/prometheus:/p" --entrypoint promtool prom/prometheus:v2.55.1 test rules /p/rules_test.yml
+      - name: wait for Grafana
+        run: for i in $(seq 60); do curl -sf localhost:3000/api/health && exit 0; sleep 5; done; exit 1
+      - name: let Prometheus scrape a few times
+        run: sleep 90
+      - name: Grafana panel API tests
+        run: python3 tests/grafana/api_test.py
+      - name: container logs
+        if: failure()
+        run: docker compose logs --tail=200

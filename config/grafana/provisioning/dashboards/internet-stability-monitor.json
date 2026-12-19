@@ -1,0 +1,5224 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": 1,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "color": "red",
+                  "text": "DOWN",
+                  "index": 0
+                },
+                "1": {
+                  "color": "green",
+                  "text": "UP",
+                  "index": 1
+                },
+                "-1": {
+                  "color": "#8F8F8F",
+                  "text": "UNKNOWN (local network down)",
+                  "index": 2
+                },
+                "-2": {
+                  "color": "#4A4A4A",
+                  "text": "NO DATA (monitor offline)",
+                  "index": 3
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4A4A4A",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "No fresh data: the monitor is offline or its probe loop stalled"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "pluginVersion": "11.0.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "internet:internet_up:any or on() (internet:local_outage == 1) - 2",
+          "legendFormat": "ISP / internet",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "max(internet:effective_up{role=\"gateway\"})",
+          "legendFormat": "Local network (router)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "Connection Status",
+      "type": "stat",
+      "description": "Right now. ISP / internet = UP while at least one internet target answers; UNKNOWN during a local network outage (the router does not answer, or loses at least half its pings while no internet target answers), because the internet cannot be judged then. Local network = your router (gateway), auto-detected or GATEWAY_IP: UP while it answers at all. No data (never DOWN) if the monitor is offline or stalled; the ismMonitorStalled alert fires then."
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 150
+              },
+              {
+                "color": "red",
+                "value": 500
+              }
+            ]
+          },
+          "unit": "ms",
+          "noValue": "No reply from any target right now, or the monitor is offline"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 4,
+        "y": 0
+      },
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "pluginVersion": "11.0.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "avg(internet_ping_rtt_avg_ms{target=~\"$target\",role=\"gateway\"} >= 0 and on(job, instance) (internet:monitor:fresh == 1))",
+          "legendFormat": "Local network (router)",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "avg(internet_ping_rtt_avg_ms{target=~\"$target\",role=\"internet\"} >= 0 and on(job, instance) (internet:monitor:fresh == 1))",
+          "legendFormat": "ISP / internet",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "Current Avg Latency",
+      "type": "stat",
+      "description": "Last probe, averaged per role (gateway = your router, the local-network hop, internet = full path). Yellow > 150 ms, red > 500 ms."
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "max": 100,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "unit": "percent",
+          "noValue": "No fresh data: the monitor is offline or its probe loop stalled"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 8,
+        "y": 0
+      },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "pluginVersion": "11.0.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "100 * avg(internet_ping_packet_loss_ratio{target=~\"$target\",role=\"gateway\"} and on(job, instance) (internet:monitor:fresh == 1))",
+          "legendFormat": "Local network (router)",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "100 * avg(internet_ping_packet_loss_ratio{target=~\"$target\",role=\"internet\"} and on(job, instance) (internet:monitor:fresh == 1))",
+          "legendFormat": "ISP / internet",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "Current Packet Loss",
+      "type": "stat",
+      "description": "Last probe, per role. Yellow > 0 %, red > 5 %."
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "max": 100,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 99
+              },
+              {
+                "color": "green",
+                "value": 99.9
+              }
+            ]
+          },
+          "unit": "percent",
+          "noValue": "No internet measurement in this range (see Measured)",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 3,
+        "x": 12,
+        "y": 0
+      },
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "pluginVersion": "11.0.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "clamp(100 * avg_over_time(internet:internet_up:any[$__range]), 0, 100)",
+          "legendFormat": "Uptime",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "Uptime %",
+      "type": "stat",
+      "description": "Internet (ISP) uptime over the time we could measure it: the share of measured time in this range in which at least one internet target answered (15 s resolution). Left out: time when the monitor was offline or stalled, and local network outages (router unreachable, or losing at least half its pings while every internet target failed), which are not the ISP's fault. Local network outages are counted in 'Outages in Range' and shown in the Outage Timeline. 'Measured' shows how much of the range was monitored."
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "max": 100,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 50
+              },
+              {
+                "color": "green",
+                "value": 95
+              }
+            ]
+          },
+          "unit": "percent",
+          "noValue": "0",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 3,
+        "x": 15,
+        "y": 0
+      },
+      "id": 44,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "pluginVersion": "11.0.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "clamp(100 * avg_over_time((max(last_over_time(internet:monitor:fresh[30s])) or vector(0))[$__range:15s]), 0, 100)",
+          "legendFormat": "Measured",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "Measured",
+      "type": "stat",
+      "description": "Share of the selected range with fresh monitor data (monitor running and its probe loop not stalled; 15 s resolution). Below 100 % = the monitor was offline, stalled or not installed yet for part of the range, so Uptime % covers only the measured part."
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 150
+              },
+              {
+                "color": "red",
+                "value": 500
+              }
+            ]
+          },
+          "unit": "ms",
+          "noValue": "No internet latency reading in this range"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Min"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#73BF69",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Avg"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#FADE2A",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Max"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#F2495C",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "id": 5,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "pluginVersion": "11.0.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "min(min_over_time(internet_ping_rtt_min_ms{role=\"internet\"}[$__range]))",
+          "legendFormat": "Min",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "sum(sum_over_time((internet_ping_rtt_avg_ms{role=\"internet\"} >= 0)[$__range:30s])) / sum(count_over_time((internet_ping_rtt_avg_ms{role=\"internet\"} >= 0)[$__range:30s]))",
+          "legendFormat": "Avg",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "max(max_over_time(internet_ping_rtt_max_ms{role=\"internet\"}[$__range]))",
+          "legendFormat": "Max",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "Latency Min / Avg / Max (range)",
+      "type": "stat",
+      "description": "Internet targets over the selected range. Min/Max = lowest/highest single ping. Avg = mean of the latest reading sampled every 30 s, failed probes left out (a reading counts for as long as it was the latest, so it can differ from a plain per-probe mean by a few %)."
+    },
+    {
+      "id": 39,
+      "type": "stat",
+      "title": "Is it your local network or your ISP?",
+      "description": "Last 10 min. Local network problem = at least 10 % packet loss to your own router (gateway): WiFi, LAN cable or the router itself. ISP / internet problem = router clean but at least 10 % loss to every internet target. One lost probe cycle is only ~5 % of the window, so a single blip does not change the verdict. See the two graphs to the right. This panel uses its own rule over the last 10 minutes (average loss, not the outage rule): local if the worst router loss is at least 10 %, otherwise ISP if every internet target is at least 10 % lossy. The outage panels (Connection Status, timelines) use internet:local_outage instead (router answering nothing, or router loss of 50 % or more while no internet target answers), so the two can disagree, for example during a brief or partial loss.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "ism:fault_domain and on() (max(internet:monitor:fresh) == 1)",
+          "legendFormat": "verdict",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "color": "green",
+                  "text": "All good",
+                  "index": 0
+                },
+                "1": {
+                  "color": "#B877D9",
+                  "text": "ISP / internet problem",
+                  "index": 1
+                },
+                "2": {
+                  "color": "#5794F2",
+                  "text": "Local network problem (WiFi, LAN or router)",
+                  "index": 2
+                }
+              }
+            }
+          ],
+          "noValue": "No fresh data: the monitor is offline or its probe loop stalled",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 2
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 41,
+      "type": "timeseries",
+      "title": "Packet loss — local network vs ISP / internet",
+      "description": "Loss on the router line too = the problem is between this device and the router (local network: WiFi, LAN cable or the router). Loss only on the internet line = the ISP / internet side. Lines at 0 % and 5 %. Solid = average, dashed = worst reading per graph interval, so short spikes stay visible on long ranges. Gaps = no reading: target unreachable, or the monitor was not producing data (Prometheus down 20 s or more, e.g. a restart or rebuild, or the probe loop stalled). A single missed reading is bridged.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 9,
+        "x": 6,
+        "y": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "(100 * max(avg_over_time((last_over_time(internet_ping_packet_loss_ratio{role=\"gateway\"}[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "Local network (router)",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "(100 * max(max_over_time((last_over_time(internet_ping_packet_loss_ratio{role=\"gateway\"}[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "Local network (router) worst",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "(100 * avg(avg_over_time((last_over_time(internet_ping_packet_loss_ratio{role=\"internet\"}[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "ISP / internet (avg of targets)",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "D",
+          "expr": "(100 * max(max_over_time((last_over_time(internet_ping_packet_loss_ratio{role=\"internet\"}[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "ISP / internet worst target",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "No fresh data: the monitor is offline or its probe loop stalled",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "spanNulls": false,
+            "showPoints": "never",
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Local network/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#5794F2",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^ISP/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#B877D9",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/worst/"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "interval": "15s"
+    },
+    {
+      "id": 42,
+      "type": "timeseries",
+      "title": "Latency — local network vs ISP / internet",
+      "description": "Router latency should stay low (single digits on Ethernet, tens on WiFi). Lines at 150 ms and 500 ms. Solid = average, dashed = worst reading per graph interval, so short spikes stay visible on long ranges. Gaps = no reading: target unreachable, or the monitor was not producing data (Prometheus down 20 s or more, e.g. a restart or rebuild, or the probe loop stalled). A single missed reading is bridged.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 9,
+        "x": 15,
+        "y": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "(max(avg_over_time((last_over_time(internet_ping_rtt_avg_ms{role=\"gateway\"}[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "Local network (router)",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "(max(max_over_time((last_over_time(internet_ping_rtt_avg_ms{role=\"gateway\"}[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "Local network (router) worst",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "(avg(avg_over_time((last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "ISP / internet (avg of targets)",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "D",
+          "expr": "(max(max_over_time((last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "ISP / internet worst target",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 150
+              },
+              {
+                "color": "red",
+                "value": 500
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "No fresh data: the monitor is offline or its probe loop stalled",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "spanNulls": false,
+            "showPoints": "never",
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Local network/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#5794F2",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^ISP/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#B877D9",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/worst/"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "interval": "15s"
+    },
+    {
+      "id": 40,
+      "type": "stat",
+      "title": "Gateway (auto-detected)",
+      "description": "The router the monitor treats as role=gateway, and how it was found.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 6,
+        "x": 0,
+        "y": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "ism_gateway_info",
+          "legendFormat": "{{ip}} · {{source}}",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "Gateway not detected yet"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "name"
+      }
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 150
+              },
+              {
+                "color": "red",
+                "value": 500
+              }
+            ]
+          },
+          "noValue": "No reply from the selected targets in this range, or the monitor is offline"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/worst/"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 12
+      },
+      "id": 6,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "min",
+            "max",
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "(max without(owner) (avg_over_time((last_over_time(internet_ping_rtt_avg_ms{target=~\"$target\"}[45s]) >= 0)[$__interval:15s] offset -1ms)) + on(target) group_left(owner) (0 * topk by(target) (1, max by(target, owner) (last_over_time(timestamp(internet_up{owner!=\"unknown\"})[1h:15s] @ end())))) or on(target) max without(owner) (avg_over_time((last_over_time(internet_ping_rtt_avg_ms{target=~\"$target\"}[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "{{owner}} · {{target}} ({{role}})",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "(max without(owner) (max_over_time((last_over_time(internet_ping_rtt_avg_ms{target=~\"$target\"}[45s]) >= 0)[$__interval:15s] offset -1ms)) + on(target) group_left(owner) (0 * topk by(target) (1, max by(target, owner) (last_over_time(timestamp(internet_up{owner!=\"unknown\"})[1h:15s] @ end())))) or on(target) max without(owner) (max_over_time((last_over_time(internet_ping_rtt_avg_ms{target=~\"$target\"}[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "{{owner}} · {{target}} ({{role}}) worst",
+          "range": true
+        }
+      ],
+      "title": "Latency per Target (avg RTT)",
+      "type": "timeseries",
+      "description": "Lines at 150 ms / 500 ms. Solid = average, dashed = worst reading per graph interval, so short spikes stay visible on long ranges. Gaps = no reading: target unreachable, or the monitor was not producing data (Prometheus down 20 s or more, e.g. a restart or rebuild, or the probe loop stalled). A single missed reading is bridged.",
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "/(^|· )LAN · /",
+            "renamePattern": "$1Router · "
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "/\\(gateway\\)/",
+            "renamePattern": "(local network)"
+          }
+        }
+      ],
+      "interval": "15s"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 15,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "max": 100,
+          "min": 0,
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "noValue": "No fresh data: the monitor is offline or its probe loop stalled"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/worst/"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 12
+      },
+      "id": 7,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "(max without(owner) (100 * avg_over_time((last_over_time(internet_ping_packet_loss_ratio{target=~\"$target\"}[45s]) >= 0)[$__interval:15s] offset -1ms)) + on(target) group_left(owner) (0 * topk by(target) (1, max by(target, owner) (last_over_time(timestamp(internet_up{owner!=\"unknown\"})[1h:15s] @ end())))) or on(target) max without(owner) (100 * avg_over_time((last_over_time(internet_ping_packet_loss_ratio{target=~\"$target\"}[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "{{owner}} · {{target}} ({{role}})",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "(max without(owner) (100 * max_over_time((last_over_time(internet_ping_packet_loss_ratio{target=~\"$target\"}[45s]) >= 0)[$__interval:15s] offset -1ms)) + on(target) group_left(owner) (0 * topk by(target) (1, max by(target, owner) (last_over_time(timestamp(internet_up{owner!=\"unknown\"})[1h:15s] @ end())))) or on(target) max without(owner) (100 * max_over_time((last_over_time(internet_ping_packet_loss_ratio{target=~\"$target\"}[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "{{owner}} · {{target}} ({{role}}) worst",
+          "range": true
+        }
+      ],
+      "title": "Packet Loss per Target",
+      "type": "timeseries",
+      "description": "Solid = average, dashed = worst reading per graph interval, so short spikes stay visible on long ranges. Gaps = no reading: target unreachable, or the monitor was not producing data (Prometheus down 20 s or more, e.g. a restart or rebuild, or the probe loop stalled). A single missed reading is bridged.",
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "/(^|· )LAN · /",
+            "renamePattern": "$1Router · "
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "/\\(gateway\\)/",
+            "renamePattern": "(local network)"
+          }
+        }
+      ],
+      "interval": "15s"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 70,
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineWidth": 0,
+            "spanNulls": false
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "color": "red",
+                  "text": "DOWN",
+                  "index": 0
+                },
+                "1": {
+                  "color": "green",
+                  "text": "UP",
+                  "index": 1
+                },
+                "-1": {
+                  "color": "#8F8F8F",
+                  "text": "UNKNOWN (local network down)",
+                  "index": 2
+                },
+                "-2": {
+                  "color": "#4A4A4A",
+                  "text": "NO DATA (monitor offline)",
+                  "index": 3
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#F2495C",
+                "value": null
+              },
+              {
+                "color": "#73BF69",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "No fresh data: the monitor is offline or its probe loop stalled"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Monitor"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "color": "blue",
+                        "text": "Measuring",
+                        "index": 0
+                      },
+                      "0": {
+                        "color": "#4A4A4A",
+                        "text": "STALLED (no fresh data)",
+                        "index": 1
+                      },
+                      "-2": {
+                        "color": "#4A4A4A",
+                        "text": "OFFLINE (no data)",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 20
+      },
+      "id": 8,
+      "options": {
+        "alignValue": "left",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "mergeValues": true,
+        "rowHeight": 0.9,
+        "showValue": "never",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "(max without(owner) (1 * (last_over_time(internet:effective_up{target=~\"$target\"}[45s]) unless on() (max(last_over_time(internet:local_outage[45s])) == 1) or last_over_time(internet:effective_up{target=~\"$target\",role=\"gateway\"}[45s]) or last_over_time(internet:effective_up{target=~\"$target\"}[45s]) * 0 - 1)) + on(target) group_left(owner) (0 * topk by(target) (1, max by(target, owner) (last_over_time(timestamp(internet_up{owner!=\"unknown\"})[1h:15s] @ end())))) or on(target) max without(owner) (1 * (last_over_time(internet:effective_up{target=~\"$target\"}[45s]) unless on() (max(last_over_time(internet:local_outage[45s])) == 1) or last_over_time(internet:effective_up{target=~\"$target\",role=\"gateway\"}[45s]) or last_over_time(internet:effective_up{target=~\"$target\"}[45s]) * 0 - 1))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "{{owner}} · {{target}} ({{role}})",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "((max(last_over_time(internet:monitor:fresh[45s]))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)) or on() vector(-2)",
+          "legendFormat": "Monitor",
+          "range": true
+        }
+      ],
+      "title": "Connection State Timeline (red = disconnection)",
+      "type": "state-timeline",
+      "description": "Green = target answered, red = it did not. Light grey = unknown: a local network outage (router unreachable, or losing at least half its pings while no internet target answered), so internet targets could not be judged. Dark grey = no data: the monitor was not running or its probe loop stalled (see the Monitor row).",
+      "interval": "15s",
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "/(^|· )LAN · /",
+            "renamePattern": "$1Router · "
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "/\\(gateway\\)/",
+            "renamePattern": "(local network)"
+          }
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 30
+              },
+              {
+                "color": "red",
+                "value": 100
+              }
+            ]
+          },
+          "noValue": "No reply from the selected targets in this range, or the monitor is offline"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/worst/"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 27
+      },
+      "id": 9,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "(max without(owner) (avg_over_time((last_over_time(internet_ping_jitter_ms{target=~\"$target\"}[45s]) >= 0)[$__interval:15s] offset -1ms)) + on(target) group_left(owner) (0 * topk by(target) (1, max by(target, owner) (last_over_time(timestamp(internet_up{owner!=\"unknown\"})[1h:15s] @ end())))) or on(target) max without(owner) (avg_over_time((last_over_time(internet_ping_jitter_ms{target=~\"$target\"}[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "{{owner}} · {{target}} ({{role}})",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "(max without(owner) (max_over_time((last_over_time(internet_ping_jitter_ms{target=~\"$target\"}[45s]) >= 0)[$__interval:15s] offset -1ms)) + on(target) group_left(owner) (0 * topk by(target) (1, max by(target, owner) (last_over_time(timestamp(internet_up{owner!=\"unknown\"})[1h:15s] @ end())))) or on(target) max without(owner) (max_over_time((last_over_time(internet_ping_jitter_ms{target=~\"$target\"}[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "{{owner}} · {{target}} ({{role}}) worst",
+          "range": true
+        }
+      ],
+      "title": "Jitter (avg change between consecutive pings)",
+      "type": "timeseries",
+      "description": "Mean absolute difference between consecutive ping RTTs in each probe (no value with fewer than two replies). Solid = average, dashed = worst reading per graph interval, so short spikes stay visible on long ranges. Gaps = no reading: target unreachable, or the monitor was not producing data (Prometheus down 20 s or more, e.g. a restart or rebuild, or the probe loop stalled). A single missed reading is bridged.",
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "/(^|· )LAN · /",
+            "renamePattern": "$1Router · "
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "/\\(gateway\\)/",
+            "renamePattern": "(local network)"
+          }
+        }
+      ],
+      "interval": "15s"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 150
+              },
+              {
+                "color": "red",
+                "value": 500
+              }
+            ]
+          },
+          "noValue": "No successful DNS lookup in this range"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/worst/"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 27
+      },
+      "id": 10,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "min",
+            "max",
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "(max without(owner) (avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[$__interval:15s] offset -1ms)) + on(host) group_left(owner) (0 * topk by(host) (1, max by(host, owner) (last_over_time(timestamp(internet_dns_lookup_ms{owner!=\"unknown\"})[1h:15s] @ end())))) or on(host) max without(owner) (avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "{{owner}} · {{host}}",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "(max without(owner) (max_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[$__interval:15s] offset -1ms)) + on(host) group_left(owner) (0 * topk by(host) (1, max by(host, owner) (last_over_time(timestamp(internet_dns_lookup_ms{owner!=\"unknown\"})[1h:15s] @ end())))) or on(host) max without(owner) (max_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "{{owner}} · {{host}} worst",
+          "range": true
+        }
+      ],
+      "title": "DNS Resolution Time",
+      "type": "timeseries",
+      "description": "Failed lookups are left out. Solid = average, dashed = worst reading per graph interval, so short spikes stay visible on long ranges. Gaps = no reading: target unreachable, or the monitor was not producing data (Prometheus down 20 s or more, e.g. a restart or rebuild, or the probe loop stalled). A single missed reading is bridged.",
+      "interval": "15s"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1000
+              },
+              {
+                "color": "red",
+                "value": 3000
+              }
+            ]
+          },
+          "noValue": "No successful HTTP check in this range"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/worst/"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 27
+      },
+      "id": 11,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "min",
+            "max",
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "(max without(owner) (avg_over_time((last_over_time(internet_http_response_ms[45s]) >= 0)[$__interval:15s] offset -1ms)) + on(url) group_left(owner) (0 * topk by(url) (1, max by(url, owner) (last_over_time(timestamp(internet_http_response_ms{owner!=\"unknown\"})[1h:15s] @ end())))) or on(url) max without(owner) (avg_over_time((last_over_time(internet_http_response_ms[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "{{owner}} · {{url}}",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "(max without(owner) (max_over_time((last_over_time(internet_http_response_ms[45s]) >= 0)[$__interval:15s] offset -1ms)) + on(url) group_left(owner) (0 * topk by(url) (1, max by(url, owner) (last_over_time(timestamp(internet_http_response_ms{owner!=\"unknown\"})[1h:15s] @ end())))) or on(url) max without(owner) (max_over_time((last_over_time(internet_http_response_ms[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "{{owner}} · {{url}} worst",
+          "range": true
+        }
+      ],
+      "title": "HTTP Response Time",
+      "type": "timeseries",
+      "description": "Failed checks are left out. Solid = average, dashed = worst reading per graph interval, so short spikes stay visible on long ranges. Gaps = no reading: target unreachable, or the monitor was not producing data (Prometheus down 20 s or more, e.g. a restart or rebuild, or the probe loop stalled). A single missed reading is bridged.",
+      "interval": "15s"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 35
+      },
+      "id": 12,
+      "panels": [],
+      "title": "Advanced Analytics & Outages",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "How unusual the current RTT is vs the rolling baseline (robust z-score). Positive = slower than usual: yellow above 2, red above 3 (anomaly). Negative = faster than usual, which is fine and stays uncoloured. The baseline uses up to the last 6 h, so it works minutes after install and settles once 6 h of data exist. Gaps = target down or monitor offline.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 5,
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 2
+              },
+              {
+                "color": "red",
+                "value": 3
+              }
+            ]
+          },
+          "unit": "none",
+          "noValue": "Not enough history yet: the z-score needs latency samples (baseline = rolling 6 h, sharpens until 6 h are collected)"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 36
+      },
+      "id": 13,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max without(owner) (avg_over_time(last_over_time(internet:ping_rtt:zscore{target=~\"$target\"}[90s])[$__interval:15s] offset -1ms)) + on(target) group_left(owner) (0 * topk by(target) (1, max by(target, owner) (last_over_time(timestamp(internet_up{owner!=\"unknown\"})[1h:15s] @ end())))) or on(target) max without(owner) (avg_over_time(last_over_time(internet:ping_rtt:zscore{target=~\"$target\"}[90s])[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "{{owner}} · {{target}} ({{role}})",
+          "refId": "A"
+        }
+      ],
+      "title": "Latency Anomaly Z-Score (per target)",
+      "type": "timeseries",
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "/(^|· )LAN · /",
+            "renamePattern": "$1Router · "
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "/\\(gateway\\)/",
+            "renamePattern": "(local network)"
+          }
+        }
+      ],
+      "interval": "15s"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "RTT difference between the fastest and slowest internet target. Large spread = a path/provider-specific problem, not your link.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-GrYlRd"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 20,
+            "gradientMode": "scheme",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 50
+              },
+              {
+                "color": "red",
+                "value": 150
+              }
+            ]
+          },
+          "noValue": "Needs at least two reachable internet targets"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "spread"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#FADE2A",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 36
+      },
+      "id": 14,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(avg_over_time(last_over_time(internet:latency_spread_ms[90s])[$__interval:15s] offset -1ms)) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "spread (max − min across internet targets)",
+          "refId": "A"
+        }
+      ],
+      "title": "Provider Latency Spread (divergence)",
+      "type": "timeseries",
+      "interval": "15s"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Root-cause classifier. 'Local network down' = your router (gateway) unreachable, or losing at least half its pings while every internet target fails: WiFi, LAN cable or the router itself. While it is down the internet rows are light grey (unknown), as the internet can't be seen. 'All internet targets down' = your ISP / internet link. 'Single-provider issue' = that one provider only. Dark grey = no data (monitor offline or stalled).",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "spanNulls": false
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "color": "green",
+                  "text": "OK",
+                  "index": 0
+                },
+                "1": {
+                  "color": "red",
+                  "text": "Active",
+                  "index": 1
+                },
+                "-1": {
+                  "color": "#8F8F8F",
+                  "text": "UNKNOWN (local network down)",
+                  "index": 2
+                },
+                "-2": {
+                  "color": "#4A4A4A",
+                  "text": "NO DATA (monitor offline)",
+                  "index": 3
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "No fresh data: the monitor is offline or its probe loop stalled"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 44
+      },
+      "id": 15,
+      "options": {
+        "alignValue": "left",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "mergeValues": true,
+        "rowHeight": 0.9,
+        "showValue": "never",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "((1 * last_over_time(internet:local_outage[90s])) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)) or on() vector(-2)",
+          "legendFormat": "Local network down (router unreachable or too lossy)",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "((1 * (last_over_time(internet:all_down[90s]) unless on() (last_over_time(internet:local_outage[90s]) == 1) or on() (last_over_time(internet:local_outage[90s]) == 1) - 2)) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)) or on() vector(-2)",
+          "legendFormat": "All internet targets down (ISP / internet link)",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "((1 * (last_over_time(internet:partial_outage[90s]) unless on() (last_over_time(internet:local_outage[90s]) == 1) or on() (last_over_time(internet:local_outage[90s]) == 1) - 2)) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)) or on() vector(-2)",
+          "legendFormat": "Single-provider issue",
+          "range": true
+        }
+      ],
+      "title": "Fault Scope — ISP/link vs single provider",
+      "type": "state-timeline",
+      "interval": "15s"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Actual = average RTT of the internet targets that answered. Expected = median RTT for this hour of the week, seasonal once the analyzer has seen this hour-of-week in an earlier week (ism_seasonal_weeks_covered >= 1, ~7 days after install). Until then the legend says 'building baseline' and a rolling 24 h median is used; it switches automatically.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "ms",
+          "noValue": "Not enough history yet: the expectation needs latency samples; it is seasonal after ~7 days (rolling 24 h median until then)"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Actual (internet avg)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#FF9830",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Expected/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#8AB8FF",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    8,
+                    4
+                  ],
+                  "fill": "dash"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 50
+      },
+      "id": 16,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(avg(avg_over_time((last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "Actual (internet avg)",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(avg by (baseline) (avg_over_time(last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s])[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "Expected — {{baseline}}",
+          "refId": "B"
+        }
+      ],
+      "title": "Latency vs Seasonal Baseline",
+      "type": "timeseries",
+      "interval": "15s"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Live RTT ÷ expected RTT (1.0 = normal for this time). Legend shows whether the baseline is seasonal or still building. Seasonal once the analyzer has seen this hour-of-week in an earlier week (ism_seasonal_weeks_covered >= 1, ~7 days after install); until then the legend says 'building baseline' and a rolling 24 h median is used.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 5,
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1.5
+              },
+              {
+                "color": "red",
+                "value": 3
+              }
+            ]
+          },
+          "unit": "none",
+          "noValue": "Not enough history yet: the ratio needs latency samples; it is seasonal after ~7 days (rolling 24 h median until then)"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 50
+      },
+      "id": 17,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max without(owner) (avg_over_time(last_over_time(internet:ping_rtt:seasonal_ratio{target=~\"$target\"}[90s])[$__interval:15s] offset -1ms)) + on(target) group_left(owner) (0 * topk by(target) (1, max by(target, owner) (last_over_time(timestamp(internet_up{owner!=\"unknown\"})[1h:15s] @ end())))) or on(target) max without(owner) (avg_over_time(last_over_time(internet:ping_rtt:seasonal_ratio{target=~\"$target\"}[90s])[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "{{owner}} · {{target}} — {{baseline}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Seasonal Deviation Ratio (per target)",
+      "type": "timeseries",
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "/(^|· )LAN · /",
+            "renamePattern": "$1Router · "
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "/\\(gateway\\)/",
+            "renamePattern": "(local network)"
+          }
+        }
+      ],
+      "interval": "15s"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Outages per scope in the selected range. The counter only increments when an outage ENDS, so one still in progress is added from 'Current Outage (live)': a live outage never shows 0. Local network = your router (gateway) unreachable, or losing at least half its pings while every internet target fails: WiFi, LAN cable or the router itself. ISP / internet = every internet target unreachable while the router answers well. A local network outage is never counted as an internet outage.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "none",
+          "noValue": "No outage data in this range (monitor offline)",
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lan"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Local network"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "internet"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "ISP / internet"
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 0,
+        "y": 58
+      },
+      "id": 18,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "pluginVersion": "11.0.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "round(sum by (scope) (increase(ism_outages_total[$__range]))) + on(scope) (max by (scope) (ism_outage_active) or 0 * sum by (scope) (increase(ism_outages_total[$__range])))",
+          "legendFormat": "{{scope}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "Outages in Range (local network / ISP)",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Duration of the most recent completed outage per scope (kept across monitor restarts). 'none yet' = that scope has had no completed outage.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 30
+              },
+              {
+                "color": "red",
+                "value": 120
+              }
+            ]
+          },
+          "unit": "s",
+          "noValue": "No outage recorded yet",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "none yet",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lan"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Local network"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "internet"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "ISP / internet"
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 8,
+        "y": 58
+      },
+      "id": 19,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "pluginVersion": "11.0.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "max by (scope) (ism_outage_last_duration_seconds)",
+          "legendFormat": "{{scope}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "Last Outage Duration",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "OUTAGE = an outage of that scope is open right now. Local network = your router (gateway) unreachable, or losing at least half its pings while every internet target fails: WiFi, LAN cable or the router itself. ISP / internet = every internet target unreachable while the router answers well. A local network outage is never counted as an internet outage.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "none",
+          "noValue": "No fresh data: the monitor is offline or its probe loop stalled",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "color": "green",
+                  "text": "OK",
+                  "index": 0
+                },
+                "1": {
+                  "color": "red",
+                  "text": "OUTAGE",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lan"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Local network"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "internet"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "ISP / internet"
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 16,
+        "y": 58
+      },
+      "id": 20,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "pluginVersion": "11.0.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "max by (scope) (ism_outage_active and on(job, instance) (internet:monitor:fresh == 1))",
+          "legendFormat": "{{scope}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "Current Outage (live)",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Completed outages per ping target since the monitor started (the counter resets when the monitor restarts, and an outage still in progress is counted when it ends). target=internet = every internet target down at once while the router answers: the same events as the 'internet' scope in 'Outages in Range'. The gateway row matches the 'lan' scope. Provider rows also count single-provider outages. During a local network outage internet targets are not judged, so it never adds to them.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "none",
+          "noValue": "No outage counters yet (monitor offline or just started)"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 63
+      },
+      "id": 21,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max without(owner) (last_over_time(internet_outages_total[45s]) or on(target) (0 * last_over_time(internet_up[45s]))) + on(target) group_left(owner) (0 * topk by(target) (1, max by(target, owner) (last_over_time(timestamp(internet_up{owner!=\"unknown\"})[1h:15s] @ end())))) or on(target) max without(owner) (last_over_time(internet_outages_total[45s]) or on(target) (0 * last_over_time(internet_up[45s])))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "{{owner}} · {{target}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Outage Count per Target (cumulative)",
+      "type": "timeseries",
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "/(^|· )LAN · /",
+            "renamePattern": "$1Router · "
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "/\\(gateway\\)/",
+            "renamePattern": "(local network)"
+          }
+        }
+      ],
+      "interval": "15s"
+    },
+    {
+      "id": 37,
+      "type": "state-timeline",
+      "title": "Outage Timeline (local network vs ISP / internet)",
+      "description": "Red = outage in progress. Local network = the router (gateway) was unreachable, or lost at least half its pings while every internet target failed; ISP / internet = every internet target was unreachable while the router answered well. Light grey = internet unknown while the local network was down. Dark grey = no data (monitor offline).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 70
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "((max by (scope) ((last_over_time(ism_outage_active[45s]) and on(job, instance) (last_over_time(internet:monitor:fresh[45s]) == 1))) unless on() (max((last_over_time(ism_outage_active{scope=\"lan\"}[45s]) and on(job, instance) (last_over_time(internet:monitor:fresh[45s]) == 1))) == 1) or max by (scope) ((last_over_time(ism_outage_active{scope=\"lan\"}[45s]) and on(job, instance) (last_over_time(internet:monitor:fresh[45s]) == 1))) or max by (scope) ((last_over_time(ism_outage_active{scope=\"internet\"}[45s]) and on(job, instance) (last_over_time(internet:monitor:fresh[45s]) == 1))) * 0 - 1) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)) or on(scope) (label_replace(vector(-2), \"scope\", \"lan\", \"\", \"\") or label_replace(vector(-2), \"scope\", \"internet\", \"\", \"\"))",
+          "legendFormat": "{{scope}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "color": "green",
+                  "text": "OK",
+                  "index": 0
+                },
+                "1": {
+                  "color": "red",
+                  "text": "OUTAGE",
+                  "index": 1
+                },
+                "-1": {
+                  "color": "#8F8F8F",
+                  "text": "UNKNOWN (local network down)",
+                  "index": 2
+                },
+                "-2": {
+                  "color": "#4A4A4A",
+                  "text": "NO DATA (monitor offline)",
+                  "index": 3
+                }
+              }
+            }
+          ],
+          "noValue": "No fresh data: the monitor is offline or its probe loop stalled",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lan"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Local network"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "internet"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "ISP / internet"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "alignValue": "left",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "mergeValues": true,
+        "rowHeight": 0.85,
+        "showValue": "auto",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "interval": "15s"
+    },
+    {
+      "id": 38,
+      "type": "table",
+      "title": "Outage Summary per Scope",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "One row per scope. Local network = your router (gateway) unreachable, or losing at least half its pings while every internet target fails: WiFi, LAN cable or the router itself. ISP / internet = every internet target unreachable while the router answers well. A local network outage is never counted as an internet outage. 'Outages in range' adds an outage still open now; 'Completed since monitor start' resets when the monitor restarts. Empty table = the monitor has not reported outage metrics yet.",
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 76
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "max by (scope) (ism_outage_active and on(job, instance) (internet:monitor:fresh == 1))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "round(sum by (scope) (increase(ism_outages_total[$__range]))) + on(scope) (max by (scope) (ism_outage_active) or 0 * sum by (scope) (increase(ism_outages_total[$__range])))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "max by (scope) (ism_outages_total)",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "D",
+          "expr": "max by (scope) (ism_outage_last_duration_seconds)",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "scope": "Scope",
+              "Value #A": "Now",
+              "Value #B": "Outages in range (incl. open)",
+              "Value #C": "Completed since monitor start",
+              "Value #D": "Last outage duration"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "noValue": "No outage data yet (monitor offline or just started)"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Now"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "color": "green",
+                        "text": "OK",
+                        "index": 0
+                      },
+                      "1": {
+                        "color": "red",
+                        "text": "OUTAGE",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last outage duration"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "none yet",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Scope"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "lan": {
+                        "text": "Local network",
+                        "index": 0
+                      },
+                      "internet": {
+                        "text": "ISP / internet",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ]
+        }
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 83
+      },
+      "id": 22,
+      "panels": [],
+      "title": "Path & Connection Quality (per-hop, bufferbloat, speed)",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Latency to each hop on the way to the target (PATH_TARGETS). Hop 1 is the first router on the path: your router, or the Docker bridge (owner Docker) when the container is not on the host network; Docker Desktop's NAT can hide the hops in between. A jump at a hop localizes the fault.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 5,
+            "lineInterpolation": "smooth",
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 150
+              },
+              {
+                "color": "red",
+                "value": 500
+              }
+            ]
+          },
+          "noValue": "Waiting for the first path trace (every PATH_INTERVAL_SECONDS)"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 84
+      },
+      "id": 23,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(last_over_time(internet_path_hop_rtt_avg_ms[45s])) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "hop {{hop}} · {{owner}} · {{address}} ({{host}}) → {{target}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Per-Hop Latency (path to target)",
+      "type": "timeseries",
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "/(^|· )LAN · /",
+            "renamePattern": "$1Router · "
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "/\\(gateway\\)/",
+            "renamePattern": "(local network)"
+          }
+        }
+      ],
+      "interval": "15s"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Packet loss at each hop. Loss that starts at a hop and continues = a real problem there. Loss at one hop that does NOT propagate downstream is usually just that router de-prioritizing ICMP (harmless).",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 15,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "max": 100,
+          "min": 0,
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "noValue": "Waiting for the first path trace (every PATH_INTERVAL_SECONDS)"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 84
+      },
+      "id": 24,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(100 * last_over_time(internet_path_hop_loss_ratio[45s])) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "hop {{hop}} · {{owner}} · {{address}} → {{target}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Per-Hop Packet Loss",
+      "type": "timeseries",
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "/(^|· )LAN · /",
+            "renamePattern": "$1Router · "
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "/\\(gateway\\)/",
+            "renamePattern": "(local network)"
+          }
+        }
+      ],
+      "interval": "15s"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Bufferbloat grade from the latency added under load (the worse of download/upload loaded latency minus idle): A < 30 ms, B < 60, C < 200, D < 400, F >= 400. Low grade = calls/games suffer when the link is busy, even if speed looks fine. Latest result in the selected range. Grades stored by monitor versions before this scale used bands one grade harsher.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "1": {
+                  "color": "red",
+                  "index": 4,
+                  "text": "F"
+                },
+                "2": {
+                  "color": "orange",
+                  "index": 3,
+                  "text": "D"
+                },
+                "3": {
+                  "color": "yellow",
+                  "index": 2,
+                  "text": "C"
+                },
+                "4": {
+                  "color": "green",
+                  "index": 1,
+                  "text": "B"
+                },
+                "5": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "A"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 2
+              },
+              {
+                "color": "yellow",
+                "value": 3
+              },
+              {
+                "color": "green",
+                "value": 4
+              }
+            ]
+          },
+          "noValue": "Waiting for first speed test (every 3 h)"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "Z"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "color": "#8F8F8F",
+                        "text": "Disabled (LOADTEST_ENABLED=false)",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8F8F8F"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 0,
+        "y": 92
+      },
+      "id": 25,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "pluginVersion": "11.0.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "(last_over_time((internet_bufferbloat_grade > 0)[$__range:1m])) unless on() (max(ism_feature_enabled{feature=\"loadtest\"}) == 0)",
+          "legendFormat": "grade",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "Z",
+          "expr": "(max(ism_feature_enabled{feature=\"loadtest\"}) == 0) - 1",
+          "legendFormat": "Load tests",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "Bufferbloat Grade",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Latency at idle vs while the link is saturated downloading/uploading. The gap is bufferbloat.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 6,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 150
+              },
+              {
+                "color": "red",
+                "value": 500
+              }
+            ]
+          },
+          "noValue": "Waiting for first speed test (every 3 h)"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "idle"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#73BF69",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "under download"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#5794F2",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "under upload"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#FF9830",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "Z"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "color": "#8F8F8F",
+                        "text": "Disabled (LOADTEST_ENABLED=false)",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8F8F8F"
+                }
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": false,
+                  "tooltip": true,
+                  "viz": true
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 18,
+        "x": 6,
+        "y": 92
+      },
+      "id": 26,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(last_over_time(internet_bufferbloat_idle_latency_ms[45s]) > 0) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "idle",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(last_over_time(internet_bufferbloat_down_latency_ms[45s]) > 0) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "under download",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(last_over_time(internet_bufferbloat_up_latency_ms[45s]) > 0) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "under upload",
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "Z",
+          "expr": "(max(ism_feature_enabled{feature=\"loadtest\"}) == 0) - 1",
+          "legendFormat": "Load tests",
+          "range": true
+        }
+      ],
+      "title": "Latency Under Load (bufferbloat)",
+      "type": "timeseries",
+      "interval": "15s"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Throughput measured by each load test (speedtest to the nearest server).",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 20,
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 6,
+            "showPoints": "auto",
+            "spanNulls": false
+          },
+          "unit": "Mbits",
+          "noValue": "Waiting for first speed test (every 3 h)"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "↓ Download"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#5794F2",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "↑ Upload"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#FF9830",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "Z"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "color": "#8F8F8F",
+                        "text": "Disabled (LOADTEST_ENABLED=false)",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8F8F8F"
+                }
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": false,
+                  "tooltip": true,
+                  "viz": true
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 99
+      },
+      "id": 27,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "min",
+            "max",
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(last_over_time(internet_speedtest_download_mbps[45s]) > 0) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "↓ Download",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(last_over_time(internet_speedtest_upload_mbps[45s]) > 0) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "legendFormat": "↑ Upload",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "Z",
+          "expr": "(max(ism_feature_enabled{feature=\"loadtest\"}) == 0) - 1",
+          "legendFormat": "Load tests",
+          "range": true
+        }
+      ],
+      "title": "Throughput (Download / Upload Mbps)",
+      "type": "timeseries",
+      "interval": "15s"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Latest completed load test in the selected range. 'Skipped runs' counts scheduled runs skipped because the link was already busy (latest latency above LOADTEST_BUSY_FACTOR x its recent median), since the monitor last started; failed runs are not counted.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 10
+              },
+              {
+                "color": "green",
+                "value": 50
+              }
+            ]
+          },
+          "unit": "Mbits",
+          "noValue": "Waiting for first speed test (every 3 h)"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Download"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#5794F2",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Upload"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#FF9830",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Skipped runs"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "Z"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "color": "#8F8F8F",
+                        "text": "Disabled (LOADTEST_ENABLED=false)",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8F8F8F"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 99
+      },
+      "id": 28,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "pluginVersion": "11.0.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "(last_over_time((internet_speedtest_download_mbps > 0)[$__range:1m])) unless on() (max(ism_feature_enabled{feature=\"loadtest\"}) == 0)",
+          "legendFormat": "Download",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "(last_over_time((internet_speedtest_upload_mbps > 0)[$__range:1m])) unless on() (max(ism_feature_enabled{feature=\"loadtest\"}) == 0)",
+          "legendFormat": "Upload",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "(sum(ism_loadtest_skipped_total) or vector(0)) unless on() (max(ism_feature_enabled{feature=\"loadtest\"}) == 0)",
+          "legendFormat": "Skipped runs",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "Z",
+          "expr": "(max(ism_feature_enabled{feature=\"loadtest\"}) == 0) - 1",
+          "legendFormat": "Load tests",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "Latest Speed",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Bytes the load tests downloaded in the selected range (counter-reset safe). 0 = no load test ran in this range.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#5794F2",
+            "mode": "fixed"
+          },
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794F2",
+                "value": null
+              }
+            ]
+          },
+          "unit": "decbytes",
+          "noValue": "No load-test counter in this range (monitor offline, or load tests disabled: LOADTEST_ENABLED=false)"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "↓ Total Downloaded"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#5794F2",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 0,
+        "y": 106
+      },
+      "id": 29,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(internet_speedtest_download_bytes_total[$__range]))",
+          "legendFormat": "↓ Total Downloaded",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "↓ Downloaded by load tests (range)",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Bytes the load tests uploaded in the selected range (counter-reset safe). 0 = no load test ran in this range.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#FF9830",
+            "mode": "fixed"
+          },
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#FF9830",
+                "value": null
+              }
+            ]
+          },
+          "unit": "decbytes",
+          "noValue": "No load-test counter in this range (monitor offline, or load tests disabled: LOADTEST_ENABLED=false)"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "↑ Total Uploaded"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#FF9830",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 12,
+        "y": 106
+      },
+      "id": 30,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(internet_speedtest_upload_bytes_total[$__range]))",
+          "legendFormat": "↑ Total Uploaded",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "↑ Uploaded by load tests (range)",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 112
+      },
+      "id": 31,
+      "title": "Devices on the local network",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "No network scan yet: lanscan (:8001) not reachable or first scan running"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 0,
+        "y": 113
+      },
+      "id": 32,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "expr": "lan_devices_online",
+          "legendFormat": "Online",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "Responding now",
+      "type": "stat",
+      "description": "Devices that answered the last network scan."
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "No network scan yet: lanscan (:8001) not reachable or first scan running"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 4,
+        "y": 113
+      },
+      "id": 33,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "expr": "lan_devices_total",
+          "legendFormat": "Total",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "Known devices (router's list)",
+      "type": "stat",
+      "description": "Every address the last scan knows about, including devices listed by the router's reverse DNS that did not answer. Behind Docker Desktop's NAT many real devices do not answer, so this can be far above 'Responding now'."
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 300
+              },
+              {
+                "color": "red",
+                "value": 900
+              }
+            ]
+          },
+          "unit": "s",
+          "noValue": "No network scan yet: lanscan (:8001) not reachable or first scan running"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last scan"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "color": "green",
+                        "text": "OK",
+                        "index": 0
+                      },
+                      "0": {
+                        "color": "red",
+                        "text": "FAILED (devices from last good scan)",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last good scan"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 8,
+        "y": 113
+      },
+      "id": 34,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "lan_scan_duration_seconds",
+          "legendFormat": "Duration",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "lan_scan_success",
+          "legendFormat": "Last scan",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "lan_scan_last_success_unixtime * 1000",
+          "legendFormat": "Last good scan",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "Last Scan",
+      "type": "stat",
+      "description": "Duration of the last full network sweep (ping + port scan; a few minutes is normal on a /24), whether it succeeded, and when the last successful one finished. After a failed scan the device panels keep showing the last good scan."
+    },
+    {
+      "id": 43,
+      "type": "stat",
+      "title": "Scanned Subnet",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 12,
+        "x": 12,
+        "y": 113
+      },
+      "description": "Subnet lanscan sweeps and where it came from. MAC/vendor false = running behind Docker Desktop NAT (no ARP), so MAC and vendor show n/a.",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "lan_scan_info",
+          "legendFormat": "{{subnet}} · from {{source}} · MAC/vendor: {{mac_available}}",
+          "instant": true,
+          "refId": "A",
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "noValue": "No network scan yet"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "name",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "displayMode": "auto",
+            "filterable": true
+          },
+          "noValue": "No devices yet: first network scan running, or lanscan (:8001) not reachable"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Online"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "1": {
+                        "color": "green",
+                        "index": 0,
+                        "text": "Online"
+                      }
+                    },
+                    "type": "value"
+                  },
+                  {
+                    "options": {
+                      "0": {
+                        "color": "red",
+                        "index": 1,
+                        "text": "Offline"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 85
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "IP"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Type"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 160
+              },
+              {
+                "id": "custom.displayMode",
+                "value": "color-background"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "empty",
+                      "result": {
+                        "text": "n/a",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "n/a",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Hostname"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 190
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "empty",
+                      "result": {
+                        "text": "n/a",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "n/a",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "mDNS Name"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 190
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "empty",
+                      "result": {
+                        "text": "n/a",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "n/a",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Vendor"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "empty",
+                      "result": {
+                        "text": "n/a",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "n/a",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "OS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 140
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "empty",
+                      "result": {
+                        "text": "n/a",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "n/a",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "MAC"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 145
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "empty",
+                      "result": {
+                        "text": "n/a",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "n/a",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RTT (ms)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 150
+                    },
+                    {
+                      "color": "red",
+                      "value": 500
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "—",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 116
+      },
+      "id": 35,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": false,
+            "displayName": "IP"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "lan_device_info * on (instance, ip) group_left () lan_device_online",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "lan_device_rtt_ms",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "",
+          "refId": "B"
+        }
+      ],
+      "title": "Devices on the local network",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "instance": true,
+              "job": true
+            },
+            "indexByName": {
+              "device_type": 1,
+              "hostname": 2,
+              "ip": 0,
+              "mac": 6,
+              "mdns_name": 3,
+              "os_family": 4,
+              "vendor": 5,
+              "Value #A": 7,
+              "Value #B": 8
+            },
+            "renameByName": {
+              "device_type": "Type",
+              "hostname": "Hostname",
+              "ip": "IP",
+              "mac": "MAC",
+              "mdns_name": "mDNS Name",
+              "os_family": "OS",
+              "vendor": "Vendor",
+              "Value #A": "Online",
+              "Value #B": "RTT (ms)"
+            }
+          }
+        }
+      ],
+      "type": "table",
+      "description": "Every device the last scan found. Offline = known (e.g. from the router's DNS) but not answering ping. MAC/Vendor show n/a when the scanner has no ARP access (Docker Desktop on Mac/Windows)."
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "displayMode": "auto",
+            "filterable": true
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "empty",
+                "result": {
+                  "text": "—",
+                  "index": 0
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "—",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "noValue": "No devices yet: first network scan running, or lanscan (:8001) not reachable"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Port"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "IP"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Service"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Product"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 128
+      },
+      "id": 36,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": false,
+            "displayName": "IP"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "expr": "lan_device_open_port == 1",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "title": "Open Ports & Services",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true,
+              "__name__": true,
+              "instance": true,
+              "job": true
+            },
+            "indexByName": {
+              "ip": 0,
+              "port": 1,
+              "product": 3,
+              "service": 2
+            },
+            "renameByName": {
+              "ip": "IP",
+              "port": "Port",
+              "product": "Product / Version",
+              "service": "Service"
+            }
+          }
+        }
+      ],
+      "type": "table",
+      "description": "Open ports on devices that answered the last scan. Empty table = no scan yet or no open ports found."
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": [
+    "internet",
+    "network",
+    "monitoring"
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "target",
+        "label": "Ping target",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(internet_up, target)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "definition": "label_values(internet_up, target)",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1,
+        "hide": 0
+      }
+    ]
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Internet Stability Monitor",
+  "uid": "internet-stability-monitor",
+  "version": 27,
+  "weekStart": ""
+}

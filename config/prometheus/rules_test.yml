@@ -1,0 +1,384 @@
+# promtool unit tests for rules.yml. Run from the repo root:
+#   docker run --rm -v "$PWD/config/prometheus:/p" --entrypoint promtool prom/prometheus:v2.55.1 test rules /p/rules_test.yml
+# Rule: a dead gateway (router) is a LAN outage, never an internet outage.
+# Expressions in double quotes are copies of dashboard queries (internet state
+# -1 = unknown while the local network is down); keep them in sync.
+rule_files: [rules.yml]
+evaluation_interval: 15s
+
+tests:
+  # Gateway up the whole time; internet up for 10 min, then every provider down.
+  - interval: 15s
+    input_series:
+      - series: 'internet_probe_heartbeat_unixtime{job="monitor",instance="monitor:8000"}'
+        values: '0+15x80'
+      - series: 'internet_up{job="monitor",instance="monitor:8000",target="192.168.1.1",owner="LAN",role="gateway"}'
+        values: '1x80'
+      - series: 'internet_up{job="monitor",instance="monitor:8000",target="1.1.1.1",owner="Cloudflare",role="internet"}'
+        values: '1x40 0x40'
+      - series: 'internet_up{job="monitor",instance="monitor:8000",target="8.8.8.8",owner="Google",role="internet"}'
+        values: '1x40 0x40'
+      - series: 'internet_ping_packet_loss_ratio{job="monitor",instance="monitor:8000",target="192.168.1.1",owner="LAN",role="gateway"}'
+        values: '0x80'
+      - series: 'internet_ping_packet_loss_ratio{job="monitor",instance="monitor:8000",target="1.1.1.1",owner="Cloudflare",role="internet"}'
+        values: '0x40 1x40'
+      - series: 'internet_ping_packet_loss_ratio{job="monitor",instance="monitor:8000",target="8.8.8.8",owner="Google",role="internet"}'
+        values: '0x40 1x40'
+    promql_expr_test:
+      # gateway up x internet up
+      - {expr: "internet:internet_up:any or on() (internet:local_outage == 1) - 2", eval_time: 5m, exp_samples: [{labels: 'internet:internet_up:any', value: 1}]}
+      - {expr: 'internet:internet_up:any', eval_time: 5m, exp_samples: [{labels: 'internet:internet_up:any', value: 1}]}
+      - {expr: 'internet:all_down', eval_time: 5m, exp_samples: [{labels: 'internet:all_down', value: 0}]}
+      - {expr: 'ism:fault_domain', eval_time: 5m, exp_samples: [{labels: 'ism:fault_domain', value: 0}]}
+      # gateway up x internet down: a real ISP outage
+      - {expr: "internet:internet_up:any or on() (internet:local_outage == 1) - 2", eval_time: 20m, exp_samples: [{labels: 'internet:internet_up:any', value: 0}]}
+      - {expr: "(internet:effective_up unless on() (internet:local_outage == 1) or internet:effective_up{role=\"gateway\"} or internet:effective_up * 0 - 1) and on(target) internet_up{target=\"1.1.1.1\"}", eval_time: 20m, exp_samples: [{labels: 'internet:effective_up{job="monitor",instance="monitor:8000",target="1.1.1.1",owner="Cloudflare",role="internet"}', value: 0}]}
+      - {expr: 'internet:internet_up:any', eval_time: 20m, exp_samples: [{labels: 'internet:internet_up:any', value: 0}]}
+      - {expr: 'internet:all_down', eval_time: 20m, exp_samples: [{labels: 'internet:all_down', value: 1}]}
+      - {expr: 'internet:gateway_down', eval_time: 20m, exp_samples: [{labels: 'internet:gateway_down', value: 0}]}
+      - {expr: 'ism:fault_domain', eval_time: 20m, exp_samples: [{labels: 'ism:fault_domain', value: 1}]}
+    alert_rule_test:
+      - {alertname: InternetAllProvidersDown, eval_time: 20m, exp_alerts: [{exp_labels: {severity: critical}, exp_annotations: {summary: "All WAN providers unreachable (ISP / link outage)", description: "Every monitored internet target has been down for 30s."}}]}
+      - {alertname: InternetProviderDown, eval_time: 20m, exp_alerts: []}
+
+  # Gateway dies at 5 min (internet still "up" in its last readings), internet
+  # readings go down at 10 min. Neither may count as internet downtime.
+  - interval: 15s
+    input_series:
+      - series: 'internet_probe_heartbeat_unixtime{job="monitor",instance="monitor:8000"}'
+        values: '0+15x80'
+      - series: 'internet_up{job="monitor",instance="monitor:8000",target="192.168.1.1",owner="LAN",role="gateway"}'
+        values: '1x20 0x60'
+      - series: 'internet_up{job="monitor",instance="monitor:8000",target="1.1.1.1",owner="Cloudflare",role="internet"}'
+        values: '1x40 0x40'
+      - series: 'internet_ping_packet_loss_ratio{job="monitor",instance="monitor:8000",target="192.168.1.1",owner="LAN",role="gateway"}'
+        values: '0x20 1x60'
+      - series: 'internet_ping_packet_loss_ratio{job="monitor",instance="monitor:8000",target="1.1.1.1",owner="Cloudflare",role="internet"}'
+        values: '0x40 1x40'
+    promql_expr_test:
+      - {expr: 'internet:internet_up:any', eval_time: 4m, exp_samples: [{labels: 'internet:internet_up:any', value: 1}]}
+      # gateway down x internet up: internet is unknown (-1), never down
+      - {expr: "internet:internet_up:any or on() (internet:local_outage == 1) - 2", eval_time: 7m, exp_samples: [{labels: '{}', value: -1}]}
+      - {expr: "internet:effective_up unless on() (internet:local_outage == 1) or internet:effective_up{role=\"gateway\"} or internet:effective_up * 0 - 1", eval_time: 7m, exp_samples: [{labels: 'internet:effective_up{job="monitor",instance="monitor:8000",target="192.168.1.1",owner="LAN",role="gateway"}', value: 0}, {labels: '{job="monitor",instance="monitor:8000",target="1.1.1.1",owner="Cloudflare",role="internet"}', value: -1}]}
+      - {expr: "internet:effective_up unless on() (internet:local_outage == 1) or internet:effective_up{role=\"gateway\"} or internet:effective_up * 0 - 1", eval_time: 4m, exp_samples: [{labels: 'internet:effective_up{job="monitor",instance="monitor:8000",target="192.168.1.1",owner="LAN",role="gateway"}', value: 1}, {labels: 'internet:effective_up{job="monitor",instance="monitor:8000",target="1.1.1.1",owner="Cloudflare",role="internet"}', value: 1}]}
+      - {expr: 'internet:internet_up:any', eval_time: 7m, exp_samples: []}
+      - {expr: 'internet:gateway_down', eval_time: 7m, exp_samples: [{labels: 'internet:gateway_down', value: 1}]}
+      # gateway down x internet down
+      - {expr: 'internet:internet_up:any', eval_time: 20m, exp_samples: []}
+      - {expr: 'internet:all_down', eval_time: 20m, exp_samples: []}
+      - {expr: 'ism:fault_domain', eval_time: 20m, exp_samples: [{labels: 'ism:fault_domain', value: 2}]}
+      # every recorded internet_up:any sample during the gateway outage is absent, not 0
+      - {expr: 'count_over_time(internet:internet_up:any[14m])', eval_time: 20m, exp_samples: []}
+    alert_rule_test:
+      - {alertname: InternetAllProvidersDown, eval_time: 20m, exp_alerts: []}
+      # a dead router is a local-network outage, not a provider outage
+      - {alertname: InternetProviderDown, eval_time: 20m, exp_alerts: []}
+
+  # Stale monitor: heartbeat freezes at 5 min while the gauges keep saying "up".
+  - interval: 15s
+    input_series:
+      - series: 'internet_probe_heartbeat_unixtime{job="monitor",instance="monitor:8000"}'
+        values: '0+15x20 300x60'
+      - series: 'internet_up{job="monitor",instance="monitor:8000",target="192.168.1.1",owner="LAN",role="gateway"}'
+        values: '1x80'
+      - series: 'internet_up{job="monitor",instance="monitor:8000",target="1.1.1.1",owner="Cloudflare",role="internet"}'
+        values: '1x80'
+    promql_expr_test:
+      - {expr: 'internet:monitor:fresh', eval_time: 5m, exp_samples: [{labels: 'internet:monitor:fresh{job="monitor",instance="monitor:8000"}', value: 1}]}
+      - {expr: 'internet:monitor:fresh', eval_time: 10m, exp_samples: [{labels: 'internet:monitor:fresh{job="monitor",instance="monitor:8000"}', value: 0}]}
+      - {expr: 'internet:effective_up', eval_time: 10m, exp_samples: []}
+      - {expr: 'internet:internet_up:any', eval_time: 10m, exp_samples: []}
+      - {expr: "internet:internet_up:any or on() (internet:local_outage == 1) - 2", eval_time: 10m, exp_samples: []}
+      # Measured % (dashboard formula): heartbeat 300 + 60 s fallback threshold ->
+      # fresh until 345 s: 24 of the 41 steps in [0, 600 s] (Prometheus 2 windows are closed)
+      - {expr: 'clamp(100 * avg_over_time((max(last_over_time(internet:monitor:fresh[30s])) or vector(0))[10m:15s]), 0, 100)', eval_time: 10m, exp_samples: [{labels: '{}', value: 58.536585365853654}]}
+    alert_rule_test:
+      - {alertname: ismMonitorStalled, eval_time: 10m, exp_alerts: [{exp_labels: {severity: critical, job: monitor, instance: "monitor:8000"}, exp_annotations: {summary: "Internet monitor probe loop stalled or dead", description: "No completed probe cycle within the stale threshold — uptime and outage panels show no data until it recovers."}}]}
+
+  # fault_domain thresholds: one lost probe cycle must not flip the verdict;
+  # sustained loss must.
+  - interval: 15s
+    input_series:
+      - series: 'internet_ping_packet_loss_ratio{target="192.168.1.1",role="gateway"}'
+        values: '0x40 1 1 0x38'      # one fully lost cycle (2 scrapes) at 10 min
+      - series: 'internet_ping_packet_loss_ratio{target="1.1.1.1",role="internet"}'
+        values: '0x60 0.2x60'        # 20 % loss from 15 min on
+      - series: 'internet_ping_packet_loss_ratio{target="8.8.8.8",role="internet"}'
+        values: '0x60 0.2x60'
+    promql_expr_test:
+      - {expr: 'ism:fault_domain', eval_time: 12m, exp_samples: [{labels: 'ism:fault_domain', value: 0}]}
+      - {expr: 'ism:fault_domain', eval_time: 30m, exp_samples: [{labels: 'ism:fault_domain', value: 1}]}
+
+  # A missing internet loss series must not blank the verdict.
+  - interval: 15s
+    input_series:
+      - series: 'internet_ping_packet_loss_ratio{target="192.168.1.1",role="gateway"}'
+        values: '0x40 0.5x40'
+    promql_expr_test:
+      - {expr: 'ism:fault_domain', eval_time: 5m, exp_samples: [{labels: 'ism:fault_domain', value: 0}]}
+      - {expr: 'ism:fault_domain', eval_time: 20m, exp_samples: [{labels: 'ism:fault_domain', value: 2}]}
+
+  # The stale threshold comes from ism_probe_stale_after_seconds when exported.
+  - interval: 15s
+    input_series:
+      - series: 'internet_probe_heartbeat_unixtime{job="monitor",instance="monitor:8000"}'
+        values: '0+15x20 300x60'     # frozen at 5 min
+      - series: 'ism_probe_stale_after_seconds{job="monitor",instance="monitor:8000"}'
+        values: '120x80'
+    promql_expr_test:
+      - {expr: 'internet:monitor:fresh', eval_time: 6m30s, exp_samples: [{labels: 'internet:monitor:fresh{job="monitor",instance="monitor:8000"}', value: 1}]}
+      - {expr: 'internet:monitor:fresh', eval_time: 7m30s, exp_samples: [{labels: 'internet:monitor:fresh{job="monitor",instance="monitor:8000"}', value: 0}]}
+
+  # Seasonal label flips only once the analyzer has seen an earlier week.
+  - interval: 1m
+    input_series:
+      - series: 'internet_up{target="1.1.1.1",role="internet"}'
+        values: '1x60'
+      - series: 'internet_ping_rtt_avg_ms{target="1.1.1.1",role="internet"}'
+        values: '20x60'
+      - series: 'internet_latency_seasonal_expected_ms{target="1.1.1.1"}'
+        values: '30x60'
+      - series: 'internet_latency_seasonal_samples{target="1.1.1.1"}'
+        values: '100x60'               # many samples alone must NOT mean seasonal
+      - series: 'ism_seasonal_weeks_covered{target="1.1.1.1"}'
+        values: '0x30 1x30'
+    promql_expr_test:
+      - {expr: 'internet:ping_rtt:expected_ms', eval_time: 20m, exp_samples: [{labels: 'internet:ping_rtt:expected_ms{target="1.1.1.1",role="internet",baseline="building baseline (rolling 24 h median, seasonal after 1 week)"}', value: 20}]}
+      - {expr: 'internet:ping_rtt:expected_ms', eval_time: 45m, exp_samples: [{labels: 'internet:ping_rtt:expected_ms{target="1.1.1.1",role="internet",baseline="seasonal (same hour, previous weeks)"}', value: 30}]}
+
+  # Inner part of the dashboard graphs: samples at most 45 s old (no 5 min
+  # lookback), so a single missed scrape is bridged; the liveness gate (tested
+  # further down) also breaks shorter restart gaps. Copies of
+  # the latency/DNS/HTTP queries with $__interval = 15s or 60s.
+  - interval: 15s
+    input_series:
+      - series: 'internet_dns_lookup_ms{host="example.com"}'
+        values: '10 10 10 10 10 10 10 10 10 10 _ 10 10 _ _ _ _ _ 20 20 20 NaN 20'  # 30 s gap (135-165 s), 90 s gap (180-270 s), failed lookup at 315 s
+      - series: 'internet_ping_rtt_avg_ms{target="1.1.1.1"}'
+        values: '0 0 0 0 10 10 10 10'
+    promql_expr_test:
+      - {expr: 'avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms)', eval_time: 150s, exp_samples: [{labels: '{host="example.com"}', value: 10}]}
+      - {expr: 'avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms)', eval_time: 240s, exp_samples: []}
+      - {expr: 'internet_dns_lookup_ms >= 0', eval_time: 240s, exp_samples: [{labels: 'internet_dns_lookup_ms{host="example.com"}', value: 10}]}  # what the old query drew
+      - {expr: 'avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms)', eval_time: 315s, exp_samples: []}
+      - {expr: 'max_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[60s:15s] offset -1ms)', eval_time: 330s, exp_samples: [{labels: '{host="example.com"}', value: 20}]}
+      # offset -1ms: a 60 s point averages exactly the 4 samples in (t-60s, t] (0 0 0 10), not 5
+      - {expr: 'avg_over_time((last_over_time(internet_ping_rtt_avg_ms[45s]) >= 0)[60s:15s] offset -1ms)', eval_time: 60s, exp_samples: [{labels: '{target="1.1.1.1"}', value: 2.5}]}
+
+  # Inner part of the per-target timeline over a Prometheus outage (no rule
+  # runs, no staleness markers): the old instant query kept showing UP for
+  # 5 min; now it is empty and the Monitor row says -2 (offline).
+  - interval: 15s
+    input_series:
+      - series: 'internet:effective_up{target="1.1.1.1",role="internet"}'
+        values: '1x10 _x6 1x5'
+      - series: 'internet:monitor:fresh'
+        values: '1x10 _x6 1x5'
+    promql_expr_test:
+      - {expr: 'internet:effective_up', eval_time: 210s, exp_samples: [{labels: 'internet:effective_up{target="1.1.1.1",role="internet"}', value: 1}]}
+      - {expr: "1 * (last_over_time(internet:effective_up{target=~\".*\"}[45s]) unless on() (max(last_over_time(internet:local_outage[45s])) == 1) or last_over_time(internet:effective_up{target=~\".*\",role=\"gateway\"}[45s]) or last_over_time(internet:effective_up{target=~\".*\"}[45s]) * 0 - 1)", eval_time: 210s, exp_samples: []}
+      - {expr: "1 * (last_over_time(internet:effective_up{target=~\".*\"}[45s]) unless on() (max(last_over_time(internet:local_outage[45s])) == 1) or last_over_time(internet:effective_up{target=~\".*\",role=\"gateway\"}[45s]) or last_over_time(internet:effective_up{target=~\".*\"}[45s]) * 0 - 1)", eval_time: 120s, exp_samples: [{labels: '{target="1.1.1.1",role="internet"}', value: 1}]}
+      - {expr: 'max(last_over_time(internet:monitor:fresh[45s])) or on() vector(-2)', eval_time: 210s, exp_samples: [{labels: '{}', value: -2}]}
+      - {expr: 'max(last_over_time(internet:monitor:fresh[45s])) or on() vector(-2)', eval_time: 120s, exp_samples: [{labels: '{}', value: 1}]}
+
+  # Graphs and timelines break wherever the monitor was not running, from the
+  # `up` scrape series (Prometheus writes it on every scrape, even a failed one):
+  # a Prometheus stop/rebuild of >= 20 s (here 27 s, 49-76 s, like a
+  # container rebuild) or two failed scrapes in a row (211, 226 s)
+  # is a gap / NO DATA, one failed scrape (136 s) and one missed rule
+  # evaluation (130 s) are not. Also: DNS history recorded under owner
+  # "unknown" is folded into one line labelled with the current owner.
+  # Copies of dashboard queries with $__interval = 15s (1 s input resolution).
+  - interval: 1s
+    input_series:
+      - series: 'up{job="monitor",instance="m"}'
+        values: '_x4 1 _x14 1 _x14 1 _x14 1 _x26 1 _x14 1 _x14 1 _x14 1 _x14 0 _x14 1 _x14 1 _x14 1 _x14 1 _x14 0 _x14 0 _x14 1 _x14 1'
+      - series: 'internet_probe_heartbeat_unixtime{job="monitor",instance="m"}'
+        values: '_x4 4 _x14 19 _x14 34 _x14 49 _x26 76 _x14 91 _x14 106 _x14 121 _x29 151 _x14 166 _x14 181 _x14 196 _x44 241 _x14 256'
+      - series: 'internet_dns_lookup_ms{host="example.com",owner="unknown"}'
+        values: '_x4 5 _x14 5'
+      - series: 'internet_dns_lookup_ms{host="example.com",owner="Example"}'
+        values: '_x34 10 _x14 10 _x26 10 _x14 10 _x14 10 _x14 10 _x29 10 _x14 10 _x14 10 _x14 10 _x44 10 _x14 10'
+      - series: 'internet_up{target="1.1.1.1",owner="Cloudflare",role="internet"}'
+        values: '_x4 1 _x14 1 _x14 1 _x14 1 _x26 1 _x14 1 _x14 1 _x14 1 _x29 1 _x14 1 _x14 1 _x14 1 _x44 1 _x14 1'
+      - series: 'internet:ping_rtt:zscore{target="1.1.1.1",owner="Cloudflare",role="internet"}'
+        values: '_x10 1 _x29 2 _x59 3 _x59 4 _x29 5 _x59 6'
+    promql_expr_test:
+      - expr: '(max without(owner) (avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms)) + on(host) group_left(owner) (0 * topk by(host) (1, max by(host, owner) (last_over_time(timestamp(internet_dns_lookup_ms{owner!="unknown"})[1h:15s] @ end())))) or on(host) max without(owner) (avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms))) and on() ((timestamp(up{job="monitor"}) - timestamp(up{job="monitor"} offset 15s)) / 15 - (count_over_time(up{job="monitor"}[15s]) or 0 * timestamp(up{job="monitor"})) < 0.3 and time() - timestamp(up{job="monitor"}) <= 20 unless min_over_time(max_over_time(up{job="monitor"}[30s])[15s:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[15s]) == 0)'
+        eval_time: 60s
+        exp_samples: [{labels: '{host="example.com",owner="Example"}', value: 10}]
+      - expr: '(max without(owner) (avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms)) + on(host) group_left(owner) (0 * topk by(host) (1, max by(host, owner) (last_over_time(timestamp(internet_dns_lookup_ms{owner!="unknown"})[1h:15s] @ end())))) or on(host) max without(owner) (avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms))) and on() ((timestamp(up{job="monitor"}) - timestamp(up{job="monitor"} offset 15s)) / 15 - (count_over_time(up{job="monitor"}[15s]) or 0 * timestamp(up{job="monitor"})) < 0.3 and time() - timestamp(up{job="monitor"}) <= 20 unless min_over_time(max_over_time(up{job="monitor"}[30s])[15s:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[15s]) == 0)'
+        eval_time: 75s
+        exp_samples: []
+      - expr: '(max without(owner) (avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms)) + on(host) group_left(owner) (0 * topk by(host) (1, max by(host, owner) (last_over_time(timestamp(internet_dns_lookup_ms{owner!="unknown"})[1h:15s] @ end())))) or on(host) max without(owner) (avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms))) and on() ((timestamp(up{job="monitor"}) - timestamp(up{job="monitor"} offset 15s)) / 15 - (count_over_time(up{job="monitor"}[15s]) or 0 * timestamp(up{job="monitor"})) < 0.3 and time() - timestamp(up{job="monitor"}) <= 20 unless min_over_time(max_over_time(up{job="monitor"}[30s])[15s:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[15s]) == 0)'
+        eval_time: 90s
+        exp_samples: []
+      - expr: '(max without(owner) (avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms)) + on(host) group_left(owner) (0 * topk by(host) (1, max by(host, owner) (last_over_time(timestamp(internet_dns_lookup_ms{owner!="unknown"})[1h:15s] @ end())))) or on(host) max without(owner) (avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms))) and on() ((timestamp(up{job="monitor"}) - timestamp(up{job="monitor"} offset 15s)) / 15 - (count_over_time(up{job="monitor"}[15s]) or 0 * timestamp(up{job="monitor"})) < 0.3 and time() - timestamp(up{job="monitor"}) <= 20 unless min_over_time(max_over_time(up{job="monitor"}[30s])[15s:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[15s]) == 0)'
+        eval_time: 105s
+        exp_samples: [{labels: '{host="example.com",owner="Example"}', value: 10}]
+      - expr: '(max without(owner) (avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms)) + on(host) group_left(owner) (0 * topk by(host) (1, max by(host, owner) (last_over_time(timestamp(internet_dns_lookup_ms{owner!="unknown"})[1h:15s] @ end())))) or on(host) max without(owner) (avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms))) and on() ((timestamp(up{job="monitor"}) - timestamp(up{job="monitor"} offset 15s)) / 15 - (count_over_time(up{job="monitor"}[15s]) or 0 * timestamp(up{job="monitor"})) < 0.3 and time() - timestamp(up{job="monitor"}) <= 20 unless min_over_time(max_over_time(up{job="monitor"}[30s])[15s:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[15s]) == 0)'
+        eval_time: 150s
+        exp_samples: [{labels: '{host="example.com",owner="Example"}', value: 10}]
+      - expr: '(max without(owner) (avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms)) + on(host) group_left(owner) (0 * topk by(host) (1, max by(host, owner) (last_over_time(timestamp(internet_dns_lookup_ms{owner!="unknown"})[1h:15s] @ end())))) or on(host) max without(owner) (avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms))) and on() ((timestamp(up{job="monitor"}) - timestamp(up{job="monitor"} offset 15s)) / 15 - (count_over_time(up{job="monitor"}[15s]) or 0 * timestamp(up{job="monitor"})) < 0.3 and time() - timestamp(up{job="monitor"}) <= 20 unless min_over_time(max_over_time(up{job="monitor"}[30s])[15s:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[15s]) == 0)'
+        eval_time: 240s
+        exp_samples: []
+      - expr: '(max without(owner) (avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms)) + on(host) group_left(owner) (0 * topk by(host) (1, max by(host, owner) (last_over_time(timestamp(internet_dns_lookup_ms{owner!="unknown"})[1h:15s] @ end())))) or on(host) max without(owner) (avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms))) and on() ((timestamp(up{job="monitor"}) - timestamp(up{job="monitor"} offset 15s)) / 15 - (count_over_time(up{job="monitor"}[15s]) or 0 * timestamp(up{job="monitor"})) < 0.3 and time() - timestamp(up{job="monitor"}) <= 20 unless min_over_time(max_over_time(up{job="monitor"}[30s])[15s:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[15s]) == 0)'
+        eval_time: 255s
+        exp_samples: [{labels: '{host="example.com",owner="Example"}', value: 10}]
+      - expr: '(max without(owner) (avg_over_time(last_over_time(internet:ping_rtt:zscore{target=~".*"}[90s])[15s:15s] offset -1ms)) + on(target) group_left(owner) (0 * topk by(target) (1, max by(target, owner) (last_over_time(timestamp(internet_up{owner!="unknown"})[1h:15s] @ end())))) or on(target) max without(owner) (avg_over_time(last_over_time(internet:ping_rtt:zscore{target=~".*"}[90s])[15s:15s] offset -1ms))) and on() ((timestamp(up{job="monitor"}) - timestamp(up{job="monitor"} offset 15s)) / 15 - (count_over_time(up{job="monitor"}[15s]) or 0 * timestamp(up{job="monitor"})) < 0.3 and time() - timestamp(up{job="monitor"}) <= 20 unless min_over_time(max_over_time(up{job="monitor"}[30s])[15s:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[15s]) == 0)'
+        eval_time: 60s
+        exp_samples: [{labels: '{target="1.1.1.1",owner="Cloudflare",role="internet"}', value: 2}]
+      - expr: '(max without(owner) (avg_over_time(last_over_time(internet:ping_rtt:zscore{target=~".*"}[90s])[15s:15s] offset -1ms)) + on(target) group_left(owner) (0 * topk by(target) (1, max by(target, owner) (last_over_time(timestamp(internet_up{owner!="unknown"})[1h:15s] @ end())))) or on(target) max without(owner) (avg_over_time(last_over_time(internet:ping_rtt:zscore{target=~".*"}[90s])[15s:15s] offset -1ms))) and on() ((timestamp(up{job="monitor"}) - timestamp(up{job="monitor"} offset 15s)) / 15 - (count_over_time(up{job="monitor"}[15s]) or 0 * timestamp(up{job="monitor"})) < 0.3 and time() - timestamp(up{job="monitor"}) <= 20 unless min_over_time(max_over_time(up{job="monitor"}[30s])[15s:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[15s]) == 0)'
+        eval_time: 75s
+        exp_samples: []
+      - expr: '(max without(owner) (avg_over_time(last_over_time(internet:ping_rtt:zscore{target=~".*"}[90s])[15s:15s] offset -1ms)) + on(target) group_left(owner) (0 * topk by(target) (1, max by(target, owner) (last_over_time(timestamp(internet_up{owner!="unknown"})[1h:15s] @ end())))) or on(target) max without(owner) (avg_over_time(last_over_time(internet:ping_rtt:zscore{target=~".*"}[90s])[15s:15s] offset -1ms))) and on() ((timestamp(up{job="monitor"}) - timestamp(up{job="monitor"} offset 15s)) / 15 - (count_over_time(up{job="monitor"}[15s]) or 0 * timestamp(up{job="monitor"})) < 0.3 and time() - timestamp(up{job="monitor"}) <= 20 unless min_over_time(max_over_time(up{job="monitor"}[30s])[15s:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[15s]) == 0)'
+        eval_time: 150s
+        exp_samples: [{labels: '{target="1.1.1.1",owner="Cloudflare",role="internet"}', value: 3}]
+      - expr: '(max without(owner) (avg_over_time(last_over_time(internet:ping_rtt:zscore{target=~".*"}[90s])[15s:15s] offset -1ms)) + on(target) group_left(owner) (0 * topk by(target) (1, max by(target, owner) (last_over_time(timestamp(internet_up{owner!="unknown"})[1h:15s] @ end())))) or on(target) max without(owner) (avg_over_time(last_over_time(internet:ping_rtt:zscore{target=~".*"}[90s])[15s:15s] offset -1ms))) and on() ((timestamp(up{job="monitor"}) - timestamp(up{job="monitor"} offset 15s)) / 15 - (count_over_time(up{job="monitor"}[15s]) or 0 * timestamp(up{job="monitor"})) < 0.3 and time() - timestamp(up{job="monitor"}) <= 20 unless min_over_time(max_over_time(up{job="monitor"}[30s])[15s:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[15s]) == 0)'
+        eval_time: 240s
+        exp_samples: []
+      - expr: '((max(last_over_time(internet:monitor:fresh[45s]))) and on() ((timestamp(up{job="monitor"}) - timestamp(up{job="monitor"} offset 15s)) / 15 - (count_over_time(up{job="monitor"}[15s]) or 0 * timestamp(up{job="monitor"})) < 0.3 and time() - timestamp(up{job="monitor"}) <= 20 unless min_over_time(max_over_time(up{job="monitor"}[30s])[15s:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[15s]) == 0)) or on() vector(-2)'
+        eval_time: 60s
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: '((max(last_over_time(internet:monitor:fresh[45s]))) and on() ((timestamp(up{job="monitor"}) - timestamp(up{job="monitor"} offset 15s)) / 15 - (count_over_time(up{job="monitor"}[15s]) or 0 * timestamp(up{job="monitor"})) < 0.3 and time() - timestamp(up{job="monitor"}) <= 20 unless min_over_time(max_over_time(up{job="monitor"}[30s])[15s:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[15s]) == 0)) or on() vector(-2)'
+        eval_time: 90s
+        exp_samples: [{labels: '{}', value: -2}]
+      - expr: '((max(last_over_time(internet:monitor:fresh[45s]))) and on() ((timestamp(up{job="monitor"}) - timestamp(up{job="monitor"} offset 15s)) / 15 - (count_over_time(up{job="monitor"}[15s]) or 0 * timestamp(up{job="monitor"})) < 0.3 and time() - timestamp(up{job="monitor"}) <= 20 unless min_over_time(max_over_time(up{job="monitor"}[30s])[15s:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[15s]) == 0)) or on() vector(-2)'
+        eval_time: 150s
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: '((max(last_over_time(internet:monitor:fresh[45s]))) and on() ((timestamp(up{job="monitor"}) - timestamp(up{job="monitor"} offset 15s)) / 15 - (count_over_time(up{job="monitor"}[15s]) or 0 * timestamp(up{job="monitor"})) < 0.3 and time() - timestamp(up{job="monitor"}) <= 20 unless min_over_time(max_over_time(up{job="monitor"}[30s])[15s:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[15s]) == 0)) or on() vector(-2)'
+        eval_time: 240s
+        exp_samples: [{labels: '{}', value: -2}]
+
+  # Load-test panels: enabled until 5 min, then LOADTEST_ENABLED=false.
+  # Z = the "Disabled (LOADTEST_ENABLED=false)" sentinel; A = Latest Speed
+  # ($__range = 10m). Without ism_feature_enabled (old monitor) nothing changes.
+  - interval: 15s
+    input_series:
+      - series: 'ism_feature_enabled{feature="loadtest"}'
+        values: '1x20 0x20'
+      - series: 'internet_speedtest_download_mbps'
+        values: '50x40'
+    promql_expr_test:
+      - {expr: '(max(ism_feature_enabled{feature="loadtest"}) == 0) - 1', eval_time: 4m, exp_samples: []}
+      - {expr: '(max(ism_feature_enabled{feature="loadtest"}) == 0) - 1', eval_time: 8m, exp_samples: [{labels: '{}', value: -1}]}
+      - {expr: '(last_over_time((internet_speedtest_download_mbps > 0)[10m:1m])) unless on() (max(ism_feature_enabled{feature="loadtest"}) == 0)', eval_time: 4m, exp_samples: [{labels: 'internet_speedtest_download_mbps', value: 50}]}
+      - {expr: '(last_over_time((internet_speedtest_download_mbps > 0)[10m:1m])) unless on() (max(ism_feature_enabled{feature="loadtest"}) == 0)', eval_time: 8m, exp_samples: []}
+      - {expr: '(sum(ism_loadtest_skipped_total) or vector(0)) unless on() (max(ism_feature_enabled{feature="loadtest"}) == 0)', eval_time: 8m, exp_samples: []}
+  - interval: 15s
+    input_series:
+      - series: 'internet_speedtest_download_mbps'
+        values: '50x40'
+    promql_expr_test:
+      - {expr: '(max(ism_feature_enabled{feature="loadtest"}) == 0) - 1', eval_time: 8m, exp_samples: []}
+      - {expr: '(last_over_time((internet_speedtest_download_mbps > 0)[10m:1m])) unless on() (max(ism_feature_enabled{feature="loadtest"}) == 0)', eval_time: 8m, exp_samples: [{labels: 'internet_speedtest_download_mbps', value: 50}]}
+
+  # One provider down while another answers: InternetProviderDown fires for it
+  # alone, and the spread needs two answering targets (one = no sample, not 0).
+  - interval: 15s
+    input_series:
+      - series: 'internet_probe_heartbeat_unixtime{job="monitor",instance="m"}'
+        values: '0+15x40'
+      - series: 'internet_up{job="monitor",instance="m",target="1.1.1.1",owner="Cloudflare",role="internet"}'
+        values: '1x40'
+      - series: 'internet_up{job="monitor",instance="m",target="8.8.8.8",owner="Google",role="internet"}'
+        values: '1x4 0x36'
+      - series: 'internet_ping_rtt_avg_ms{job="monitor",instance="m",target="1.1.1.1",owner="Cloudflare",role="internet"}'
+        values: '20x40'
+      - series: 'internet_ping_rtt_avg_ms{job="monitor",instance="m",target="8.8.8.8",owner="Google",role="internet"}'
+        values: '50 50 50 50 NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN'
+    promql_expr_test:
+      - {expr: 'internet:latency_spread_ms', eval_time: 30s, exp_samples: [{labels: 'internet:latency_spread_ms', value: 30}]}
+      - {expr: 'internet:latency_spread_ms', eval_time: 5m, exp_samples: []}
+    alert_rule_test:
+      - {alertname: InternetProviderDown, eval_time: 5m, exp_alerts: [{exp_labels: {severity: warning, job: monitor, instance: m, target: 8.8.8.8, owner: Google, role: internet}, exp_annotations: {summary: "8.8.8.8 unreachable", description: "8.8.8.8 (Google) has been unreachable for 1m."}}]}
+
+  # Robust z-score: centre = 6 h median, so one 1000 ms spike among 10 ms
+  # readings leaves normal readings at z = 0 (a mean centre put them at -39).
+  # IQR is 0 here, so the scale is its 0.5 ms floor.
+  - interval: 30s
+    input_series:
+      - series: 'internet_ping_rtt_avg_ms{job="monitor",instance="m",target="1.1.1.1",owner="Cloudflare",role="internet"}'
+        values: '10x39 1000 10x20'
+      - series: 'internet_probe_success{job="monitor",instance="m",target="1.1.1.1",owner="Cloudflare",role="internet"}'
+        values: '1x60'
+    promql_expr_test:
+      - {expr: 'internet:ping_rtt:median6h', eval_time: 25m, exp_samples: [{labels: 'internet:ping_rtt:median6h{job="monitor",instance="m",target="1.1.1.1",owner="Cloudflare",role="internet"}', value: 10}]}
+      - {expr: 'internet:ping_rtt:zscore', eval_time: 25m, exp_samples: [{labels: 'internet:ping_rtt:zscore{job="monitor",instance="m",target="1.1.1.1",owner="Cloudflare",role="internet"}', value: 0}]}
+      - {expr: 'internet:ping_rtt:zscore', eval_time: 20m, exp_samples: [{labels: 'internet:ping_rtt:zscore{job="monitor",instance="m",target="1.1.1.1",owner="Cloudflare",role="internet"}', value: 1980}]}
+
+  # Local network vs ISP, same rule as the outage log (GW_IMPAIRED_LOSS = 0.5).
+  # Gateway answers throughout; internet: up 0-5 min, down 5-10, up 10-15,
+  # down 15-20 min. Gateway loss: 0.7 (0-10 min), 0.3 (10-20 min).
+  #   5-10 min: internet down + gateway loss 0.7  -> local network, not ISP
+  #   0-5 min:  gateway loss 0.7 + internet up    -> no outage of any scope
+  #   15-20:    internet down + gateway loss 0.3  -> ISP
+  - interval: 15s
+    input_series:
+      - series: 'internet_probe_heartbeat_unixtime{job="monitor",instance="m"}'
+        values: '0+15x80'
+      - series: 'internet_up{job="monitor",instance="m",target="192.168.1.1",owner="LAN",role="gateway"}'
+        values: '1x80'
+      - series: 'internet_ping_packet_loss_ratio{job="monitor",instance="m",target="192.168.1.1",owner="LAN",role="gateway"}'
+        values: '0.7x39 0.3x39'
+      - series: 'internet_up{job="monitor",instance="m",target="1.1.1.1",owner="Cloudflare",role="internet"}'
+        values: '1x19 0x19 1x19 0x19'
+      - series: 'internet_up{job="monitor",instance="m",target="8.8.8.8",owner="Google",role="internet"}'
+        values: '1x19 0x19 1x19 0x19'
+    promql_expr_test:
+      - {expr: 'internet:gateway_impaired', eval_time: 4m, exp_samples: [{labels: 'internet:gateway_impaired', value: 1}]}
+      - {expr: 'internet:local_outage', eval_time: 4m, exp_samples: [{labels: 'internet:local_outage', value: 0}]}
+      - {expr: 'internet:internet_up:any', eval_time: 4m, exp_samples: [{labels: 'internet:internet_up:any', value: 1}]}
+      - {expr: 'internet:all_down', eval_time: 4m, exp_samples: [{labels: 'internet:all_down', value: 0}]}
+      - {expr: 'internet:local_outage', eval_time: 8m, exp_samples: [{labels: 'internet:local_outage', value: 1}]}
+      - {expr: 'internet:internet_up:any', eval_time: 8m, exp_samples: []}
+      - {expr: 'internet:all_down', eval_time: 8m, exp_samples: []}
+      - {expr: "internet:internet_up:any or on() (internet:local_outage == 1) - 2", eval_time: 8m, exp_samples: [{labels: '{}', value: -1}]}
+      - {expr: 'internet:local_outage', eval_time: 18m, exp_samples: [{labels: 'internet:local_outage', value: 0}]}
+      - {expr: 'internet:internet_up:any', eval_time: 18m, exp_samples: [{labels: 'internet:internet_up:any', value: 0}]}
+      - {expr: 'internet:all_down', eval_time: 18m, exp_samples: [{labels: 'internet:all_down', value: 1}]}
+      # Uptime % over the 80 steps 0-19m45s (the panel formula): the 20 local
+      # steps (5-10 min) are left out, the 20 ISP steps (15-20 min) count as
+      # down: 40 up of 60 measured = 66.67 % (old rule: 40 of 80 = 50 %).
+      - {expr: 'clamp(100 * avg_over_time(internet:internet_up:any[19m45s]), 0, 100)', eval_time: 19m45s, exp_samples: [{labels: '{}', value: 66.66666666666666}]}
+    alert_rule_test:
+      - {alertname: InternetAllProvidersDown, eval_time: 9m, exp_alerts: []}
+      - {alertname: InternetAllProvidersDown, eval_time: 18m, exp_alerts: [{exp_labels: {severity: critical}, exp_annotations: {summary: "All WAN providers unreachable (ISP / link outage)", description: "Every monitored internet target has been down for 30s."}}]}
+
+  # No gateway series (none detected / configured): unchanged, internet all
+  # down is an ISP outage. Then the monitor stalls (heartbeat frozen at 5 min):
+  # no verdict at all, not a local or ISP outage.
+  - interval: 15s
+    input_series:
+      - series: 'internet_probe_heartbeat_unixtime{job="monitor",instance="m"}'
+        values: '0+15x20 300x40'
+      - series: 'internet_up{job="monitor",instance="m",target="1.1.1.1",owner="Cloudflare",role="internet"}'
+        values: '0x60'
+      - series: 'internet_ping_packet_loss_ratio{job="monitor",instance="m",target="1.1.1.1",owner="Cloudflare",role="internet"}'
+        values: '1x60'
+    promql_expr_test:
+      - {expr: 'internet:local_outage', eval_time: 4m, exp_samples: []}
+      - {expr: 'internet:internet_up:any', eval_time: 4m, exp_samples: [{labels: 'internet:internet_up:any', value: 0}]}
+      - {expr: 'internet:all_down', eval_time: 4m, exp_samples: [{labels: 'internet:all_down', value: 1}]}
+      - {expr: 'internet:local_outage', eval_time: 10m, exp_samples: []}
+      - {expr: 'internet:internet_up:any', eval_time: 10m, exp_samples: []}
+      - {expr: 'internet:all_down', eval_time: 10m, exp_samples: []}
+      - {expr: "internet:internet_up:any or on() (internet:local_outage == 1) - 2", eval_time: 10m, exp_samples: []}
+
+  # Stall with a gateway series: its loss gauge (frozen at 0.9) and frozen
+  # "internet down" readings must not turn into a local-network verdict.
+  - interval: 15s
+    input_series:
+      - series: 'internet_probe_heartbeat_unixtime{job="monitor",instance="m"}'
+        values: '0+15x20 300x40'
+      - series: 'internet_up{job="monitor",instance="m",target="192.168.1.1",owner="LAN",role="gateway"}'
+        values: '1x60'
+      - series: 'internet_ping_packet_loss_ratio{job="monitor",instance="m",target="192.168.1.1",owner="LAN",role="gateway"}'
+        values: '0.9x60'
+      - series: 'internet_up{job="monitor",instance="m",target="1.1.1.1",owner="Cloudflare",role="internet"}'
+        values: '0x60'
+    promql_expr_test:
+      - {expr: 'internet:local_outage', eval_time: 4m, exp_samples: [{labels: 'internet:local_outage', value: 1}]}
+      - {expr: 'internet:gateway_impaired', eval_time: 10m, exp_samples: []}
+      - {expr: 'internet:local_outage', eval_time: 10m, exp_samples: []}
+      - {expr: 'internet:internet_up:any', eval_time: 10m, exp_samples: []}

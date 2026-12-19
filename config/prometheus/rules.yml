@@ -1,0 +1,229 @@
+groups:
+  # Rolling 6h robust z-score anomaly detection for RTT per target:
+  # (rtt - median) / (IQR/1.35). Median and IQR ignore spikes; a mean centre
+  # was pulled up by them, so normal readings sat near z = -1 instead of 0.
+  - name: internet_anomaly
+    interval: 30s
+    rules:
+      # --- latency baseline (up to 6h rolling) ---
+      # A failed probe publishes RTT = NaN, and avg/stddev_over_time PROPAGATE
+      # NaN, so one miss used to blank the z-score for 6 h. The `>= 0` filter
+      # drops NaN samples (NaN compares false) via a 30s-step subquery.
+      # The window uses whatever history exists, so it works minutes after a
+      # fresh install and simply sharpens until 6 h are collected.
+      - record: internet:ping_rtt:median6h
+        expr: quantile_over_time(0.5, (internet_ping_rtt_avg_ms >= 0)[6h:30s])
+      - record: internet:ping_rtt:scale6h
+        expr: |
+          clamp_min(
+            (quantile_over_time(0.75, (internet_ping_rtt_avg_ms >= 0)[6h:30s])
+              - quantile_over_time(0.25, (internet_ping_rtt_avg_ms >= 0)[6h:30s])) / 1.35,
+            0.5)
+      # z-score using IQR-based robust scale.
+      # The "and on(target,owner) internet_probe_success > 0" guard drops
+      # the entire sample when the probe is down, preventing a z-score of
+      # 0 (= (NaN - mean) / scale collapses to NaN anyway, but explicit
+      # gating makes the intent clear and guards future arithmetic changes).
+      - record: internet:ping_rtt:zscore
+        expr: |
+          (
+            (internet_ping_rtt_avg_ms - internet:ping_rtt:median6h)
+              / internet:ping_rtt:scale6h
+          ) and on(target, owner) (internet_probe_success > 0)
+
+  # Provider-divergence: all_down => ISP/link fault; partial_outage => single provider;
+  # latency_spread_ms => path-specific problem. Only role="internet" targets
+  # count (the monitor tags the auto-detected gateway role="gateway"), so this
+  # works on any network without hard-coded IPs or owner names.
+  - name: internet_divergence
+    interval: 30s
+    rules:
+      # These read internet:effective_up, so a stalled monitor gives no data
+      # here instead of a fake outage.
+      # 1 when EVERY WAN provider is down at once (ISP / link fault).
+      # The gateway is excluded: in a real ISP outage it stays reachable, so
+      # including it would prevent all_down from ever firing. During a local
+      # network outage (internet:local_outage) the internet can't be seen, so
+      # there is no sample: same rule as the outage log's "internet" scope.
+      - record: internet:all_down
+        expr: |
+          (sum(internet:effective_up{role="internet"}) == bool 0)
+            unless on() (internet:local_outage == 1)
+      # 1 when some-but-not-all WAN providers are down (single-provider issue).
+      - record: internet:partial_outage
+        expr: |
+          (sum(internet:effective_up{role="internet"}) > bool 0)
+            * ((count(internet:effective_up{role="internet"}) - sum(internet:effective_up{role="internet"})) > bool 0)
+      # 1 when the local gateway (router) itself is unreachable: WiFi/LAN fault.
+      - record: internet:gateway_down
+        expr: (max(internet:effective_up{role="gateway"}) == bool 0)
+      # Spread of latency across providers that are currently up.
+      # Masking by probe_success prevents NaN from a single failed target from
+      # making the whole spread undefined (a real partial-failure case where
+      # spread is most diagnostic).
+      # "and" drops failed-probe series entirely before max/min, so a single
+      # down target doesn't propagate NaN through the aggregation.
+      # Gateway excluded: its ~5 ms vs ~80 ms to the internet made the spread a
+      # constant ~75 ms that said nothing about provider divergence.
+      # Needs two answering targets: with one, max - min is a meaningless 0.
+      - record: internet:latency_spread_ms
+        expr: |
+          (max(internet_ping_rtt_avg_ms{role="internet"} >= 0)
+            - min(internet_ping_rtt_avg_ms{role="internet"} >= 0))
+            and on() (count(internet_ping_rtt_avg_ms{role="internet"} >= 0) >= 2)
+
+  # "Is it WiFi/LAN or the ISP?" — compare loss to the gateway with loss to the
+  # internet targets over 10 min (~20 probe cycles of 10 pings each).
+  #   gateway lossy            => WiFi/LAN (everything behind it suffers too)
+  #   gateway clean, internet lossy on EVERY provider => ISP
+  # "Lossy" = at least 10 % loss averaged over 10 min. One fully lost probe cycle
+  # is only ~5-7.5 % of that window, so a single blip can't flip the verdict;
+  # the old 5 % / 5 min rule flipped on one lost cycle (= 10 % of 5 min).
+  # Either term falls back to 0 when its series is missing, so a missing
+  # target never blanks the verdict.
+  # fault_domain: 0 = OK, 1 = ISP, 2 = WiFi/LAN.
+  - name: internet_fault_domain
+    interval: 30s
+    rules:
+      - record: ism:loss_ratio:gateway_10m
+        expr: max(avg_over_time(internet_ping_packet_loss_ratio{role="gateway"}[10m]))
+      - record: ism:loss_ratio:internet_10m
+        expr: min(avg_over_time(internet_ping_packet_loss_ratio{role="internet"}[10m]))
+      - record: ism:fault_domain
+        expr: |
+          clamp_max(
+            2 * ((ism:loss_ratio:gateway_10m >= bool 0.10) or vector(0))
+              + ((ism:loss_ratio:internet_10m >= bool 0.10) or vector(0)),
+            2)
+
+  # Seasonal: ratio and deviation of live RTT vs. hour-of-week expectation.
+  # 1.0 = normal for this time slot; >1 = slower than the baseline.
+  # The analyzer's hour-of-week median only means something once the slot has
+  # data from a PREVIOUS week: ism_seasonal_weeks_covered counts the earlier
+  # weeks actually seen in this hour-of-week (the sample count can come from a
+  # whole-window fallback, so it proves nothing). Until then the
+  # expectation falls back to the rolling 24 h median and carries
+  # baseline="building baseline …" so the dashboard says so; the label flips to
+  # "seasonal" on its own, per target, once a week of history exists.
+  - name: internet_seasonal
+    interval: 30s
+    rules:
+      - record: internet:ping_rtt:expected_ms
+        expr: |
+          label_replace(
+            (internet_up * 0 + on(target) group_left() internet_latency_seasonal_expected_ms)
+              and on(target) (ism_seasonal_weeks_covered >= 1),
+            "baseline", "seasonal (same hour, previous weeks)", "", "")
+          or
+          label_replace(
+            quantile_over_time(0.5, (internet_ping_rtt_avg_ms >= 0)[24h:1m])
+              unless on(target) (ism_seasonal_weeks_covered >= 1),
+            "baseline", "building baseline (rolling 24 h median, seasonal after 1 week)", "", "")
+      - record: internet:ping_rtt:seasonal_ratio
+        expr: |
+          (internet_ping_rtt_avg_ms >= 0)
+            / ignoring(baseline) group_right internet:ping_rtt:expected_ms
+
+  # ---------------------------------------------------------------------------
+  # Monitor liveness / anti-stall.
+  # A hung probe loop used to freeze every gauge at its last healthy value, so
+  # Prometheus kept scraping "up" straight through a real outage (e.g. the
+  # 2026-06-25 router reboot was invisible). The monitor now publishes a
+  # heartbeat; these rules turn a stale heartbeat into NO DATA (never "up") and
+  # a firing alert (ismMonitorStalled), so an outage can never be silently
+  # missed and the monitor's own downtime never reads as an internet outage.
+  # ---------------------------------------------------------------------------
+  - name: internet_monitor_health
+    interval: 15s
+    rules:
+      # 1 while probe data is fresh, 0 once it goes stale. The threshold comes
+      # from the monitor (derived from its probe interval); 60 s if not exported.
+      # Also the coverage record behind the dashboard's "Measured %": the share
+      # of 15 s steps in the range with a fresh==1 sample in the 30 s before it
+      # (none while Prometheus or the exporter is down; tolerates one missed
+      # rule iteration), so this group's interval must stay <= 30s.
+      - record: internet:monitor:fresh
+        expr: |
+          (time() - internet_probe_heartbeat_unixtime)
+            < bool on(job, instance)
+          (ism_probe_stale_after_seconds or internet_probe_heartbeat_unixtime * 0 + 60)
+      # internet_up, dropped (no sample) whenever the data is stale, so a frozen
+      # gauge can NEVER read as "up" and a stalled monitor never reads as
+      # "down". Dashboards/alerts should prefer this.
+      - record: internet:effective_up
+        # "and" is a set filter, so a stale duplicate exporter series (e.g.
+        # after a relabel/restart) can't cause many-to-many join errors.
+        expr: internet_up and on(job, instance) (internet:monitor:fresh == 1)
+      # Local network vs ISP, same rule as the outage log (outage_logger.py,
+      # GW_IMPAIRED_LOSS = 0.5): 1 = local network outage, i.e. the gateway
+      # answered nothing, or it lost >= 50 % of its pings while every internet
+      # target answered nothing. High gateway loss alone (internet answering) is
+      # 0. No sample without a gateway series or while the data is stale, so
+      # every rule below keeps its no-gateway behaviour.
+      - record: internet:gateway_impaired
+        expr: |
+          max(internet_ping_packet_loss_ratio{role="gateway"}
+                and on(job, instance) (internet:monitor:fresh == 1)) >= bool 0.5
+      - record: internet:local_outage
+        expr: |
+          clamp_max(
+            (max(internet:effective_up{role="gateway"}) == bool 0)
+              + on() (internet:gateway_impaired * on() (max(internet:effective_up{role="internet"}) == bool 0)
+                      or on() vector(0)),
+            1)
+      # 1 while ANY internet target answers, 0 when none does (stall-safe).
+      # No sample during a local network outage: the internet can't be seen,
+      # matching the outage log's "internet" scope.
+      # Recorded every 15 s so "Uptime % (range)" can avg_over_time() it
+      # without a coarse subquery that steps over short drops.
+      # Rules in a group run in order at one timestamp and each sees the ones
+      # before it, so internet:effective_up and internet:local_outage must stay ABOVE this rule
+      # (rules_test.yml covers gateway up/down x internet up/down).
+      - record: internet:internet_up:any
+        expr: |
+          max(internet:effective_up{role="internet"})
+            unless on() (internet:local_outage == 1)
+
+      # The probe loop stalled or the process is dead — outage detection is
+      # blind. This is the alert that would have caught the missed reboot.
+      - alert: ismMonitorStalled
+        expr: (internet:monitor:fresh == 0) or absent(internet_probe_heartbeat_unixtime)
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Internet monitor probe loop stalled or dead"
+          description: "No completed probe cycle within the stale threshold — uptime and outage panels show no data until it recovers."
+
+      # Prometheus cannot even scrape the exporter (container down / frozen).
+      - alert: ismMonitorScrapeDown
+        expr: up{job="monitor"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus cannot scrape the monitor exporter"
+          description: "The monitor:8000 target has been unreachable for 30s."
+
+      # Real WAN outage: every non-LAN provider unreachable (reuses the existing
+      # divergence recording rule, now trustworthy thanks to the watchdog).
+      - alert: InternetAllProvidersDown
+        expr: internet:all_down == 1
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "All WAN providers unreachable (ISP / link outage)"
+          description: "Every monitored internet target has been down for 30s."
+
+      # A single provider/target is down (partial outage). Not while every
+      # provider is down (InternetAllProvidersDown covers that) or the router is
+      # down (a local-network outage): partial_outage is 0 in both cases.
+      - alert: InternetProviderDown
+        expr: internet:effective_up{role="internet"} == 0 and on() (internet:partial_outage == 1)
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.target }} unreachable"
+          description: "{{ $labels.target }} ({{ $labels.owner }}) has been unreachable for 1m."

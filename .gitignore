@@ -1,18 +1,21 @@
-# Runtime data
-data/outages.jsonl
-data/speedtest_bytes.json
-
-# Environment (contains secrets)
+# Secrets / local config
 .env
+
+# Local data and internal audit notes
+data/
+docs/council/
 
 # Python
 __pycache__/
 *.pyc
-*.pyo
-.venv/
 
-# macOS
+# Grafana panel tests (generated)
+tests/grafana/node_modules/
+tests/grafana/out/
+
+# macOS / editor
 .DS_Store
-
-# Editor
 .claude/
+
+# Audit measurements (contain household data)
+measurements/

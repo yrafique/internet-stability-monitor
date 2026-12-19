@@ -1,0 +1,10 @@
+# Panels that legitimately have no data on a fresh stack (need longer history / rare events).
+# Matched by dashboard uid + panel title (or id). Reported as SKIP, not PASS.
+# Format (one entry per "- "):
+# - dashboard: internet-stability-monitor
+#   panel: Last Outage Duration
+#   reason: needs at least one real outage
+
+- dashboard: internet-stability-monitor
+  panel: Open Ports & Services
+  reason: empty while no device on the scanned subnet has an open port from LAN_PORTS (a legitimate state on some networks)
