@@ -547,7 +547,7 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "min(min_over_time(internet_ping_rtt_min_ms{role=\"internet\"}[$__range]))",
+          "expr": "min(min_over_time((internet_ping_rtt_min_ms{role=\"internet\"} and on(job, instance) (internet:monitor:fresh == 1))[$__range:15s]))",
           "legendFormat": "Min",
           "instant": true,
           "range": false
@@ -558,7 +558,7 @@
             "uid": "prometheus"
           },
           "refId": "B",
-          "expr": "sum(sum_over_time((internet_ping_rtt_avg_ms{role=\"internet\"} >= 0)[$__range:30s])) / sum(count_over_time((internet_ping_rtt_avg_ms{role=\"internet\"} >= 0)[$__range:30s]))",
+          "expr": "sum(sum_over_time((internet_ping_rtt_avg_ms{role=\"internet\"} >= 0 and on(job, instance) (internet:monitor:fresh == 1))[$__range:30s])) / sum(count_over_time((internet_ping_rtt_avg_ms{role=\"internet\"} >= 0 and on(job, instance) (internet:monitor:fresh == 1))[$__range:30s]))",
           "legendFormat": "Avg",
           "instant": true,
           "range": false
@@ -569,7 +569,7 @@
             "uid": "prometheus"
           },
           "refId": "C",
-          "expr": "max(max_over_time(internet_ping_rtt_max_ms{role=\"internet\"}[$__range]))",
+          "expr": "max(max_over_time((internet_ping_rtt_max_ms{role=\"internet\"} and on(job, instance) (internet:monitor:fresh == 1))[$__range:15s]))",
           "legendFormat": "Max",
           "instant": true,
           "range": false
@@ -577,13 +577,13 @@
       ],
       "title": "Latency Min / Avg / Max (range)",
       "type": "stat",
-      "description": "Internet targets over the selected range. Min/Max = lowest/highest single ping. Avg = mean of the latest reading sampled every 30 s, failed probes left out (a reading counts for as long as it was the latest, so it can differ from a plain per-probe mean by a few %)."
+      "description": "Internet targets over the selected range. Min/Max = lowest/highest single ping. Avg = mean of the latest reading sampled every 30 s, failed probes left out (a reading counts for as long as it was the latest, so it can differ from a plain per-probe mean by a few %). Readings taken while the monitor was stalled (frozen gauges) are left out."
     },
     {
       "id": 39,
       "type": "stat",
       "title": "Is it your local network or your ISP?",
-      "description": "Last 10 min. Local network problem = at least 10 % packet loss to your own router (gateway): WiFi, LAN cable or the router itself. ISP / internet problem = router clean but at least 10 % loss to every internet target. One lost probe cycle is only ~5 % of the window, so a single blip does not change the verdict. See the two graphs to the right. This panel uses its own rule over the last 10 minutes (average loss, not the outage rule): local if the worst router loss is at least 10 %, otherwise ISP if every internet target is at least 10 % lossy. The outage panels (Connection Status, timelines) use internet:local_outage instead (router answering nothing, or router loss of 50 % or more while no internet target answers), so the two can disagree, for example during a brief or partial loss.",
+      "description": "Last 10 min. Local network problem = at least 10 % packet loss to your own router (gateway): WiFi, LAN cable or the router itself. ISP / internet problem = router clean but at least 10 % loss to every internet target. One lost probe cycle is only ~5 % of the window, so a single blip does not change the verdict. See the two graphs to the right. This panel uses its own rule over the last 10 minutes (average loss, not the outage rule): local if the worst router loss is at least 10 %, otherwise ISP if every internet target is at least 10 % lossy. The outage panels (Connection Status, timelines) use internet:local_outage instead (router answering nothing, or router loss of 50 % or more while no internet target answers), so the two can disagree, for example during a brief or partial loss. Without a router measurement (no gateway IP set or detected) internet loss shows as 'router not measured' instead of ISP, because it could be either side.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -630,6 +630,11 @@
                   "color": "#5794F2",
                   "text": "Local network problem (WiFi, LAN or router)",
                   "index": 2
+                },
+                "3": {
+                  "color": "orange",
+                  "text": "Internet losing packets, router not measured (set the gateway IP)",
+                  "index": 3
                 }
               }
             }
@@ -2134,7 +2139,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(avg_over_time(last_over_time(internet:latency_spread_ms[90s])[$__interval:15s] offset -1ms)) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "expr": "(avg_over_time((last_over_time(internet:latency_spread_ms[90s]) and on() (count(last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0) >= 2))[$__interval:15s] offset -1ms)) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
           "legendFormat": "spread (max − min across internet targets)",
           "refId": "A"
         }
@@ -2263,7 +2268,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Actual = average RTT of the internet targets that answered. Expected = median RTT for this hour of the week, seasonal once the analyzer has seen this hour-of-week in an earlier week (ism_seasonal_weeks_covered >= 1, ~7 days after install). Until then the legend says 'building baseline' and a rolling 24 h median is used; it switches automatically.",
+      "description": "Actual = average RTT of the internet targets that answered; Expected averages the same targets, so a down target leaves both lines. If some targets are seasonal and others still building, one Expected line labelled 'mixed' covers them all. Expected = median RTT for this hour of the week, seasonal once the analyzer has seen this hour-of-week in an earlier week (ism_seasonal_weeks_covered >= 1, ~7 days after install). Until then the legend says 'building baseline' and a rolling 24 h median is used; it switches automatically.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2351,7 +2356,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(avg(avg_over_time((last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0)[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "expr": "(avg(avg_over_time(((last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0) and on(target) last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]))[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
           "legendFormat": "Actual (internet avg)",
           "refId": "A"
         },
@@ -2360,7 +2365,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(avg by (baseline) (avg_over_time(last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s])[$__interval:15s] offset -1ms))) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
+          "expr": "(avg_over_time((avg by (baseline) (last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0)) and on() (count(count by (baseline) (last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0))) == 1) or label_replace(avg((last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0))), \"baseline\", \"mixed (some targets seasonal, some still building)\", \"\", \"\") and on() (count(count by (baseline) (last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0))) > 1))[$__interval:15s] offset -1ms)) and on() ((timestamp(up{job=\"monitor\"}) - timestamp(up{job=\"monitor\"} offset $__interval)) / 15 - (count_over_time(up{job=\"monitor\"}[$__interval]) or 0 * timestamp(up{job=\"monitor\"})) < 0.3 and time() - timestamp(up{job=\"monitor\"}) <= 20 unless min_over_time(max_over_time(up{job=\"monitor\"}[30s])[$__interval:15s] offset -1ms) == 0 unless min_over_time(internet:monitor:fresh[$__interval]) == 0)",
           "legendFormat": "Expected — {{baseline}}",
           "refId": "B"
         }

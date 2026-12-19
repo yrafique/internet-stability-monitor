@@ -215,6 +215,8 @@ def run_cycle(pool: ThreadPoolExecutor) -> None:
             print(f"[monitor] probe {kind}:{target} still running from an earlier cycle -> DOWN", flush=True)
         else:
             try:
+                # shortcut: a probe finishing within the main thread's wake-up lag (ms) after the deadline
+                # is still accepted, by job order; snapshot done futures with wait() if that ever matters.
                 result = fut.result(timeout=max(0.0, deadline - time.monotonic()))
             except FuturesTimeout:
                 fut.cancel()  # drops it if it never started; a running one finishes unseen

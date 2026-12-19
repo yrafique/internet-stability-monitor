@@ -12,7 +12,9 @@ A key is declared down only after OUTAGE_FAIL_THRESHOLD consecutive failed
 probes (debounce); the recorded start is the first failed probe. One good probe
 ends it. While the gateway is down only the gateway and the lan scope are
 judged: a dead gateway is a LAN outage, never an internet one, so every
-internet key holds its state (an ISP outage already open stays one outage).
+internet key holds its state (an ISP outage already open stays one outage),
+except that an internet target that answers counts as up: its replies prove the
+internet path works whatever the gateway's own ping says.
 An outage still open in the log at startup (monitor restarted) is closed at the
 log's last heartbeat (file mtime, touched every cycle while an outage is open)
 and marked "interrupted", without a RESTORED alert: monitor downtime is not
@@ -217,6 +219,10 @@ class OutageLog:
             # opens, an open one stays open. The gateway target itself is down only when
             # it answered nothing.
             readings = {("target", gw): not gw_down, ("scope", "lan"): False}
+            # That covers failures only: a public target answering proves the internet works.
+            readings.update({("target", t): True for t, v in states.items() if v and t != gw})
+            if not inet_down:
+                readings[("target", "internet")] = readings[("scope", "internet")] = True
         else:
             readings = {("target", t): bool(v) for t, v in states.items()}
             readings[("target", "internet")] = readings[("scope", "internet")] = not inet_down

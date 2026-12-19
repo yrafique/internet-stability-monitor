@@ -50,6 +50,8 @@ groups:
           (sum(internet:effective_up{role="internet"}) == bool 0)
             unless on() (internet:local_outage == 1)
       # 1 when some-but-not-all WAN providers are down (single-provider issue).
+      # Ignores the gateway: it stays 1 while the router does not answer but some
+      # internet target does, so readers gate it with internet:local_outage.
       - record: internet:partial_outage
         expr: |
           (sum(internet:effective_up{role="internet"}) > bool 0)
@@ -76,12 +78,13 @@ groups:
   # internet targets over 10 min (~20 probe cycles of 10 pings each).
   #   gateway lossy            => WiFi/LAN (everything behind it suffers too)
   #   gateway clean, internet lossy on EVERY provider => ISP
+  #   no gateway series, internet lossy on EVERY provider => 3 (router not
+  #   measured: could be either side, so never reported as ISP)
   # "Lossy" = at least 10 % loss averaged over 10 min. One fully lost probe cycle
   # is only ~5-7.5 % of that window, so a single blip can't flip the verdict;
   # the old 5 % / 5 min rule flipped on one lost cycle (= 10 % of 5 min).
-  # Either term falls back to 0 when its series is missing, so a missing
-  # target never blanks the verdict.
-  # fault_domain: 0 = OK, 1 = ISP, 2 = WiFi/LAN.
+  # A missing internet series counts as clean, so it never blanks the verdict.
+  # fault_domain: 0 = OK, 1 = ISP, 2 = WiFi/LAN, 3 = internet lossy, router not measured.
   - name: internet_fault_domain
     interval: 30s
     rules:
@@ -92,9 +95,11 @@ groups:
       - record: ism:fault_domain
         expr: |
           clamp_max(
-            2 * ((ism:loss_ratio:gateway_10m >= bool 0.10) or vector(0))
+            2 * (ism:loss_ratio:gateway_10m >= bool 0.10)
               + ((ism:loss_ratio:internet_10m >= bool 0.10) or vector(0)),
             2)
+          or 3 * (ism:loss_ratio:internet_10m >= bool 0.10)
+          or vector(0)
 
   # Seasonal: ratio and deviation of live RTT vs. hour-of-week expectation.
   # 1.0 = normal for this time slot; >1 = slower than the baseline.
@@ -216,11 +221,16 @@ groups:
           summary: "All WAN providers unreachable (ISP / link outage)"
           description: "Every monitored internet target has been down for 30s."
 
-      # A single provider/target is down (partial outage). Not while every
-      # provider is down (InternetAllProvidersDown covers that) or the router is
-      # down (a local-network outage): partial_outage is 0 in both cases.
+      # A provider/target is down while another still answers and the local
+      # network is fine. Not while every provider is down (partial_outage is 0;
+      # InternetAllProvidersDown covers that) nor during a local-network outage
+      # (partial_outage ignores the router, hence the local_outage gate;
+      # the outage log likewise opens no per-target outage while the router is down).
       - alert: InternetProviderDown
-        expr: internet:effective_up{role="internet"} == 0 and on() (internet:partial_outage == 1)
+        expr: |
+          internet:effective_up{role="internet"} == 0
+            and on() (internet:partial_outage == 1)
+            unless on() (internet:local_outage == 1)
         for: 1m
         labels:
           severity: warning

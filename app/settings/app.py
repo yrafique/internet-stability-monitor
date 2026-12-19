@@ -383,7 +383,7 @@ _FRESH = "internet:monitor:fresh"
 _Q = {
     "fresh": f"max({_FRESH})",
     "local": "max(internet:local_outage)",                 # 1 = gateway down / impaired (needs the newer rules; absent otherwise)
-    "fault": "max(ism:fault_domain)",                      # 0 ok, 1 ISP, 2 WiFi/LAN (10 min loss rule)
+    "fault": "max(ism:fault_domain)",                      # 0 ok, 1 ISP, 2 WiFi/LAN, 3 internet losing packets but router not measured (10 min loss rule)
     "all_down": "max(internet:all_down)",
     "any_up": "max(internet:internet_up:any)",
     "rtt": f'avg(internet_ping_rtt_avg_ms{{role="internet"}} >= 0 and on(job, instance) ({_FRESH} == 1))',

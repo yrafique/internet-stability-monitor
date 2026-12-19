@@ -382,3 +382,132 @@ tests:
       - {expr: 'internet:gateway_impaired', eval_time: 10m, exp_samples: []}
       - {expr: 'internet:local_outage', eval_time: 10m, exp_samples: []}
       - {expr: 'internet:internet_up:any', eval_time: 10m, exp_samples: []}
+
+  # InternetProviderDown means: a target is down while another answers AND the
+  # local network is fine. partial_outage ignores the router (it stays 1 while
+  # the gateway is down but 1.1.1.1 answers), so the alert gates local_outage.
+  - interval: 15s
+    input_series:
+      - series: 'internet_probe_heartbeat_unixtime{job="monitor",instance="m"}'
+        values: '0+15x40'
+      - series: 'internet_up{job="monitor",instance="m",target="192.168.1.1",owner="LAN",role="gateway"}'
+        values: '1x8 0x32'
+      - series: 'internet_up{job="monitor",instance="m",target="1.1.1.1",owner="Cloudflare",role="internet"}'
+        values: '1x40'
+      - series: 'internet_up{job="monitor",instance="m",target="8.8.8.8",owner="Google",role="internet"}'
+        values: '0x40'
+    promql_expr_test:
+      - {expr: "internet:partial_outage", eval_time: 5m, exp_samples: [{labels: "internet:partial_outage", value: 1}]}
+      - {expr: "internet:local_outage", eval_time: 5m, exp_samples: [{labels: "internet:local_outage", value: 1}]}
+    alert_rule_test:
+      - {alertname: InternetProviderDown, eval_time: 1m30s, exp_alerts: [{exp_labels: {severity: warning, job: monitor, instance: m, target: 8.8.8.8, owner: Google, role: internet}, exp_annotations: {summary: "8.8.8.8 unreachable", description: "8.8.8.8 (Google) has been unreachable for 1m."}}]}
+      - {alertname: InternetProviderDown, eval_time: 5m, exp_alerts: []}
+
+  # No gateway series (none configured): internet loss on every target is
+  # verdict 3 (router not measured), never 1 (ISP needs a measured clean router).
+  - interval: 15s
+    input_series:
+      - series: 'internet_ping_packet_loss_ratio{target="1.1.1.1",role="internet"}'
+        values: '0x40 0.2x100'
+      - series: 'internet_ping_packet_loss_ratio{target="8.8.8.8",role="internet"}'
+        values: '0x40 0.2x100'
+    promql_expr_test:
+      - {expr: "ism:fault_domain", eval_time: 5m, exp_samples: [{labels: "ism:fault_domain", value: 0}]}
+      - {expr: "ism:fault_domain", eval_time: 30m, exp_samples: [{labels: "ism:fault_domain", value: 3}]}
+
+  # Provider Latency Spread panel (inner part, $__interval = 15s): 8.8.8.8 fails
+  # at 60 s. The rule stops at once, but last_over_time([90s]) (kept to bridge a
+  # skipped evaluation) used to carry the two-target spread on; the panel now
+  # also needs two answering targets at that moment (raw scrapes, [45s]).
+  - interval: 15s
+    input_series:
+      - series: 'internet_ping_rtt_avg_ms{target="1.1.1.1",role="internet"}'
+        values: '20x40'
+      - series: 'internet_ping_rtt_avg_ms{target="8.8.8.8",role="internet"}'
+        values: '50 50 50 50 NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN'
+    promql_expr_test:
+      - {expr: "(avg_over_time((last_over_time(internet:latency_spread_ms[90s]) and on() (count(last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0) >= 2))[15s:15s] offset -1ms))", eval_time: 45s, exp_samples: [{labels: "{}", value: 30}]}
+      - {expr: "(avg_over_time((last_over_time(internet:latency_spread_ms[90s]) and on() (count(last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0) >= 2))[15s:15s] offset -1ms))", eval_time: 75s, exp_samples: []}
+      - {expr: "last_over_time(internet:latency_spread_ms[90s])", eval_time: 75s, exp_samples: [{labels: "internet:latency_spread_ms", value: 30}]}
+      # ^ what the old panel drew
+
+  # Latency Min / Avg / Max (panel 5, $__range = 3m): the probe loop stalls at
+  # 5 min (heartbeat frozen, stale from 345 s) while scrapes go on returning the
+  # last readings. A range entirely inside the stall has no value (the old
+  # queries returned the frozen 5 / 45 ms); a healthy range is unchanged.
+  - interval: 15s
+    input_series:
+      - series: 'internet_probe_heartbeat_unixtime{job="monitor",instance="m"}'
+        values: '0+15x20 300x60'
+      - series: 'internet_ping_rtt_min_ms{job="monitor",instance="m",target="1.1.1.1",role="internet"}'
+        values: '10x17 5x62'
+      - series: 'internet_ping_rtt_avg_ms{job="monitor",instance="m",target="1.1.1.1",role="internet"}'
+        values: '20x17 25x62'
+      - series: 'internet_ping_rtt_max_ms{job="monitor",instance="m",target="1.1.1.1",role="internet"}'
+        values: '40x17 45x62'
+    promql_expr_test:
+      - {expr: "min(min_over_time((internet_ping_rtt_min_ms{role=\"internet\"} and on(job, instance) (internet:monitor:fresh == 1))[3m:15s]))", eval_time: 4m, exp_samples: [{labels: "{}", value: 10}]}
+      - {expr: "sum(sum_over_time((internet_ping_rtt_avg_ms{role=\"internet\"} >= 0 and on(job, instance) (internet:monitor:fresh == 1))[3m:30s])) / sum(count_over_time((internet_ping_rtt_avg_ms{role=\"internet\"} >= 0 and on(job, instance) (internet:monitor:fresh == 1))[3m:30s]))", eval_time: 4m, exp_samples: [{labels: "{}", value: 20}]}
+      - {expr: "max(max_over_time((internet_ping_rtt_max_ms{role=\"internet\"} and on(job, instance) (internet:monitor:fresh == 1))[3m:15s]))", eval_time: 4m, exp_samples: [{labels: "{}", value: 40}]}
+      - {expr: "min(min_over_time((internet_ping_rtt_min_ms{role=\"internet\"} and on(job, instance) (internet:monitor:fresh == 1))[3m:15s]))", eval_time: 10m, exp_samples: []}
+      - {expr: "sum(sum_over_time((internet_ping_rtt_avg_ms{role=\"internet\"} >= 0 and on(job, instance) (internet:monitor:fresh == 1))[3m:30s])) / sum(count_over_time((internet_ping_rtt_avg_ms{role=\"internet\"} >= 0 and on(job, instance) (internet:monitor:fresh == 1))[3m:30s]))", eval_time: 10m, exp_samples: []}
+      - {expr: "max(max_over_time((internet_ping_rtt_max_ms{role=\"internet\"} and on(job, instance) (internet:monitor:fresh == 1))[3m:15s]))", eval_time: 10m, exp_samples: []}
+      - {expr: "min(min_over_time(internet_ping_rtt_min_ms{role=\"internet\"}[3m]))", eval_time: 10m, exp_samples: [{labels: "{}", value: 5}]}
+      # ^ what the old Min showed
+
+  # Latency vs Seasonal Baseline (panel 16, inner parts, $__interval = 15s):
+  # Expected averages the same targets as Actual. 8.8.8.8 (expected 50) fails
+  # from 10 min: Expected follows Actual to 1.1.1.1 alone (was avg 20, 50 = 35).
+  - interval: 15s
+    input_series:
+      - series: 'internet_ping_rtt_avg_ms{target="1.1.1.1",role="internet"}'
+        values: '20x80'
+      - series: 'internet_ping_rtt_avg_ms{target="8.8.8.8",role="internet"}'
+        values: '50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN'
+    promql_expr_test:
+      - {expr: "(avg(avg_over_time(((last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0) and on(target) last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]))[15s:15s] offset -1ms)))", eval_time: 5m, exp_samples: [{labels: "{}", value: 35}]}
+      - {expr: "(avg_over_time((avg by (baseline) (last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0)) and on() (count(count by (baseline) (last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0))) == 1) or label_replace(avg((last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0))), \"baseline\", \"mixed (some targets seasonal, some still building)\", \"\", \"\") and on() (count(count by (baseline) (last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0))) > 1))[15s:15s] offset -1ms))", eval_time: 5m, exp_samples: [{labels: "{baseline=\"building baseline (rolling 24 h median, seasonal after 1 week)\"}", value: 35}]}
+      - {expr: "(avg(avg_over_time(((last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0) and on(target) last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]))[15s:15s] offset -1ms)))", eval_time: 15m, exp_samples: [{labels: "{}", value: 20}]}
+      - {expr: "(avg_over_time((avg by (baseline) (last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0)) and on() (count(count by (baseline) (last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0))) == 1) or label_replace(avg((last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0))), \"baseline\", \"mixed (some targets seasonal, some still building)\", \"\", \"\") and on() (count(count by (baseline) (last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0))) > 1))[15s:15s] offset -1ms))", eval_time: 15m, exp_samples: [{labels: "{baseline=\"building baseline (rolling 24 h median, seasonal after 1 week)\"}", value: 20}]}
+
+  # Mixed baselines: 1.1.1.1 seasonal (30), 8.8.8.8 still building (50). One
+  # "mixed" Expected line over both targets, like Actual (was two lines, one
+  # target each).
+  - interval: 15s
+    input_series:
+      - series: 'internet_up{target="1.1.1.1",role="internet"}'
+        values: '1x40'
+      - series: 'internet_ping_rtt_avg_ms{target="1.1.1.1",role="internet"}'
+        values: '20x40'
+      - series: 'internet_latency_seasonal_expected_ms{target="1.1.1.1"}'
+        values: '30x40'
+      - series: 'ism_seasonal_weeks_covered{target="1.1.1.1"}'
+        values: '1x40'
+      - series: 'internet_ping_rtt_avg_ms{target="8.8.8.8",role="internet"}'
+        values: '50x40'
+    promql_expr_test:
+      - {expr: "(avg(avg_over_time(((last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0) and on(target) last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]))[15s:15s] offset -1ms)))", eval_time: 5m, exp_samples: [{labels: "{}", value: 35}]}
+      - {expr: "(avg_over_time((avg by (baseline) (last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0)) and on() (count(count by (baseline) (last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0))) == 1) or label_replace(avg((last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0))), \"baseline\", \"mixed (some targets seasonal, some still building)\", \"\", \"\") and on() (count(count by (baseline) (last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0))) > 1))[15s:15s] offset -1ms))", eval_time: 5m, exp_samples: [{labels: "{baseline=\"mixed (some targets seasonal, some still building)\"}", value: 40}]}
+
+  # A target with no usable seasonal samples (the analyzer publishes no
+  # internet_latency_seasonal_expected_ms for it) has no expectation once its
+  # slot counts as seasonal: Actual leaves it out too (was avg 20, 80 = 50).
+  - interval: 15s
+    input_series:
+      - series: 'internet_up{target="1.1.1.1",role="internet"}'
+        values: '1x40'
+      - series: 'internet_ping_rtt_avg_ms{target="1.1.1.1",role="internet"}'
+        values: '20x40'
+      - series: 'internet_latency_seasonal_expected_ms{target="1.1.1.1"}'
+        values: '30x40'
+      - series: 'ism_seasonal_weeks_covered{target="1.1.1.1"}'
+        values: '1x40'
+      - series: 'internet_up{target="9.9.9.9",role="internet"}'
+        values: '1x40'
+      - series: 'internet_ping_rtt_avg_ms{target="9.9.9.9",role="internet"}'
+        values: '80x40'
+      - series: 'ism_seasonal_weeks_covered{target="9.9.9.9"}'
+        values: '1x40'
+    promql_expr_test:
+      - {expr: "(avg(avg_over_time(((last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0) and on(target) last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]))[15s:15s] offset -1ms)))", eval_time: 5m, exp_samples: [{labels: "{}", value: 20}]}
+      - {expr: "(avg_over_time((avg by (baseline) (last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0)) and on() (count(count by (baseline) (last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0))) == 1) or label_replace(avg((last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0))), \"baseline\", \"mixed (some targets seasonal, some still building)\", \"\", \"\") and on() (count(count by (baseline) (last_over_time(internet:ping_rtt:expected_ms{role=\"internet\"}[90s]) and on(target) (last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0))) > 1))[15s:15s] offset -1ms))", eval_time: 5m, exp_samples: [{labels: "{baseline=\"seasonal (same hour, previous weeks)\"}", value: 30}]}

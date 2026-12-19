@@ -30,7 +30,7 @@ def _probe(target: str) -> None:
         )
     except Exception as exc:  # noqa: BLE001 - keep the thread alive
         print(f"[path] traceroute to {target} failed: {exc}", flush=True)
-        return
+        hops = []  # drop last run's hops below rather than keep exporting them
 
     current = set()
     for hop in hops:

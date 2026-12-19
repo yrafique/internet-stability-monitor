@@ -32,7 +32,8 @@ SEASONAL_SAMPLES = Gauge(
 )
 WEEKS_COVERED = Gauge(
     "ism_seasonal_weeks_covered",
-    "Previous weeks with data in the current hour-of-week (0 = expectation is not seasonal yet)",
+    "Previous weeks with data in the current hour-of-week; 0 while earlier weeks hold fewer than "
+    "SEASONAL_MIN_SAMPLES samples of it (expectation is not seasonal yet)",
     ["target"],
 )
 
@@ -70,6 +71,7 @@ def _fetch_history(now: float) -> tuple[dict[str, dict[tuple[int, int], list[flo
     current = _bucket(now)
     for s in series:
         target = s["metric"].get("target", "unknown")
+        buckets = grouped[target]  # listed even with no usable sample, so its old values get cleared
         for ts, val in s["values"]:
             try:
                 v = float(val)
@@ -79,9 +81,11 @@ def _fetch_history(now: float) -> tuple[dict[str, dict[tuple[int, int], list[flo
                 bucket = _bucket(float(ts))
                 if bucket == current:
                     current_times[target].append(float(ts))
-                    if now - float(ts) < 3600:
-                        continue  # this hour's own live samples are what the baseline is compared against
-                grouped[target][bucket].append(v)
+                    # Today's samples of this bucket are the live hour (or its autumn DST repeat):
+                    # they are what the baseline is compared against, not an earlier week.
+                    if now - float(ts) < 86400:
+                        continue
+                buckets[bucket].append(v)
     return grouped, current_times
 
 

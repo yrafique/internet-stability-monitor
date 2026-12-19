@@ -659,8 +659,113 @@ def test_feature_enabled_gauge():
     assert not notifier.configured()
 
 
+# --- second review round -------------------------------------------------------------
+def _analyze(series, now, tz):
+    from types import SimpleNamespace
+    resp = SimpleNamespace(raise_for_status=lambda: None, json=lambda: {"data": {"result": series}})
+    orig = (analyzer.requests.get, analyzer.time, analyzer.MIN_SAMPLES, analyzer.LOCAL_TZ)
+    analyzer.requests.get, analyzer.time = (lambda *a, **k: resp), SimpleNamespace(time=lambda: now)
+    analyzer.MIN_SAMPLES, analyzer.LOCAL_TZ = 12, tz
+    try:
+        analyzer._update_once()
+    finally:
+        analyzer.requests.get, analyzer.time, analyzer.MIN_SAMPLES, analyzer.LOCAL_TZ = orig
+
+
+def test_seasonal_target_with_no_usable_samples_is_cleared():
+    from datetime import timezone
+    now, lbl = 1_783_000_000.0, {"target": "192.0.2.5"}
+    _analyze([{"metric": lbl, "values": [[now - 7200 - 300 * i, "52.6"] for i in range(12)]}], now, timezone.utc)
+    assert REGISTRY.get_sample_value("internet_latency_seasonal_expected_ms", lbl) == 52.6
+    _analyze([{"metric": lbl, "values": [[now - 7200 - 300 * i, "NaN"] for i in range(12)]}], now, timezone.utc)
+    assert REGISTRY.get_sample_value("internet_latency_seasonal_expected_ms", lbl) is None  # was a stale 52.6
+    assert REGISTRY.get_sample_value("internet_latency_seasonal_samples", lbl) == 0  # was a stale 12
+
+
+def test_seasonal_dst_repeated_hour_is_not_a_previous_week():
+    """Autumn clock change: 02:00-03:00 local happens twice; the first pass is today, not last week."""
+    lbl = {"target": "192.0.2.6"}
+    now = 1_792_893_300.0  # 2026-10-25 01:55 UTC = second 02:55 in Berlin (CET)
+    first_pass = [[1_792_886_400.0 + 300 * i, "100"] for i in range(12)]  # 00:00-00:55 UTC = first 02:00-02:55 CEST
+    _analyze([{"metric": lbl, "values": first_pass}], now, ZoneInfo("Europe/Berlin"))
+    assert REGISTRY.get_sample_value("internet_latency_seasonal_expected_ms", lbl) is None  # was 100 from today
+    assert REGISTRY.get_sample_value("ism_seasonal_weeks_covered", lbl) == 0
+
+
+def test_internet_answering_through_dead_gateway_ends_internet_outage():
+    #  case: (states while the gateway is down, internet keys expected up afterwards)
+    for inet_up, ended in [({"1.1.1.1": 1, "8.8.8.8": 1}, {"internet", "1.1.1.1", "8.8.8.8"}),
+                           ({"1.1.1.1": 1, "8.8.8.8": 0}, {"internet", "1.1.1.1"}),
+                           ({"1.1.1.1": 0, "8.8.8.8": 0}, set())]:
+        log, path = _log(threshold=1)
+        log.record({GW: 1, "1.1.1.1": 0, "8.8.8.8": 0}, now=0)  # ISP outage opens
+        log.record({GW: 0, **inet_up}, now=60)                  # router stops answering pings
+        log.record({GW: 1, "1.1.1.1": 1, "8.8.8.8": 1}, now=660)
+        ends = {e.get("target") or e["scope"]: e["duration_seconds"] for e in _events(path) if e["event"] == "outage_end"}
+        for name in ("internet", "1.1.1.1", "8.8.8.8"):
+            assert ends[name] == (60 if name in ended else 660), (inet_up, name)
+        assert ends["lan"] == 600, inet_up  # lan accounting unchanged
+    # pending (not yet open): an answer through a dead gateway resets the debounce too
+    log, path = _log(threshold=3)
+    log.record({GW: 1, "1.1.1.1": 0}, now=0)
+    log.record({GW: 1, "1.1.1.1": 0}, now=30)
+    log.record({GW: 0, "1.1.1.1": 1}, now=60)
+    log.record({GW: 1, "1.1.1.1": 0}, now=90)
+    assert not os.path.exists(path)  # was: held count 2, third failure opened an outage at 0
+
+
+def test_failed_traceroute_drops_old_hops():
+    import path
+    from types import SimpleNamespace
+    hop = SimpleNamespace(distance=1, address="192.168.1.1", avg_rtt=12.0, packet_loss=0.0)
+    lbl = {"target": "192.0.2.4", "hop": "1", "address": "192.168.1.1", "host": "192.168.1.1", "owner": ""}
+    orig = path.traceroute
+    try:
+        path.traceroute = lambda *a, **k: [hop]
+        path._probe("192.0.2.4")
+        assert REGISTRY.get_sample_value("internet_path_hop_rtt_avg_ms", lbl) == 12.0
+        path.traceroute = lambda *a, **k: (_ for _ in ()).throw(OSError("network unreachable"))
+        path._probe("192.0.2.4")
+        assert REGISTRY.get_sample_value("internet_path_hop_rtt_avg_ms", lbl) is None  # was a stale 12
+        assert REGISTRY.get_sample_value("internet_path_hop_loss_ratio", lbl) is None
+    finally:
+        path.traceroute = orig
+
+
+def test_role_ipv6_gateway():
+    gateway.GATEWAY_IP = "2001:db8::1"
+    try:
+        assert gateway.role("2001:db8::1") == "gateway"  # was "internet": split at the first colon
+        assert gateway.role("http://[2001:db8::1]:80/x") == "gateway"
+        assert gateway.role("2001:db8::2") == "internet"
+    finally:
+        gateway.GATEWAY_IP = None
+
+
+def test_parse_proc_route_prefers_lowest_metric():
+    head, _, default = ROUTE.splitlines()
+    wifi = default.replace("0101A8C0", "011E140A").replace("\t0\t00000000", "\t600\t00000000")  # 10.20.30.1, metric 600
+    wired = default.replace("\t0\t00000000", "\t100\t00000000")  # 192.168.1.1, metric 100
+    assert gateway.parse_proc_route("\n".join([head, wifi, wired])) == GW
+    assert gateway.parse_proc_route("\n".join([head, wired, wifi])) == GW
+
+
+def test_reverse_dns_leaves_default_socket_timeout_alone():
+    import socket
+    import enrich
+    orig = (socket.getdefaulttimeout(), enrich.socket.gethostbyaddr)
+    socket.setdefaulttimeout(None)
+    enrich.socket.gethostbyaddr = lambda ip: ("h.example", [], [ip])
+    try:
+        assert enrich._reverse_dns("192.0.2.3") == "h.example"
+        assert socket.getdefaulttimeout() is None  # was 2 s for every later socket in the process
+    finally:
+        socket.setdefaulttimeout(orig[0])
+        enrich.socket.gethostbyaddr = orig[1]
+
+
 if __name__ == "__main__":
-    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
+    tests =[v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:
         t()
         print(f"PASS {t.__name__}")

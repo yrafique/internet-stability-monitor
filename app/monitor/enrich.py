@@ -35,8 +35,8 @@ def _is_ip(value: str) -> bool:
 
 
 def _reverse_dns(ip: str) -> str:
+    # No timeout here: the system resolver ignores socket timeouts, and callers never wait on it (peek/warm-up).
     try:
-        socket.setdefaulttimeout(2)
         return socket.gethostbyaddr(ip)[0]
     except Exception:  # noqa: BLE001
         return ""

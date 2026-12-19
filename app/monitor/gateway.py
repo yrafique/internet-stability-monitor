@@ -10,18 +10,17 @@ import ipaddress
 import os
 import socket
 import struct
+from urllib.parse import urlparse
 
 PROC_ROUTE = "/proc/net/route"
 
 
 def parse_proc_route(text: str) -> str | None:
-    """Gateway IP of the default route (dest 0.0.0.0, RTF_GATEWAY flag) in /proc/net/route."""
-    for line in text.splitlines()[1:]:
-        f = line.split()
-        if len(f) >= 4 and f[1] == "00000000" and int(f[3], 16) & 0x2:
-            # Gateway column is little-endian hex.
-            return socket.inet_ntoa(struct.pack("<L", int(f[2], 16)))
-    return None
+    """Gateway IP of the preferred (lowest-metric) default route (dest 0.0.0.0, RTF_GATEWAY flag) in /proc/net/route."""
+    routes = [(int(f[6]), f[2]) for f in (line.split() for line in text.splitlines()[1:])
+              if len(f) >= 7 and f[1] == "00000000" and int(f[3], 16) & 0x2]
+    # Gateway column is little-endian hex.
+    return socket.inet_ntoa(struct.pack("<L", int(min(routes)[1], 16))) if routes else None
 
 
 def detect(env: dict | None = None, route_path: str = PROC_ROUTE) -> tuple[str | None, str]:
@@ -48,5 +47,5 @@ def role(target: str) -> str:
     """'gateway' for the gateway target (IP, or a URL/host on it), else 'internet'."""
     if not GATEWAY_IP:
         return "internet"
-    host = target.split("://", 1)[-1].split("/", 1)[0].split(":", 1)[0]
+    host = (urlparse(target).hostname or target) if "://" in target else target  # bare IPv6 keeps its colons
     return "gateway" if host == GATEWAY_IP else "internet"
