@@ -120,6 +120,28 @@ SCHEMA = [
         ],
     },
     {
+        "id": "router",
+        "title": "Router Device List",
+        "icon": "📡",
+        "settings": [
+            {"key": "ROUTER_URL", "default": "", "label": "Router address", "type": "router_url",
+             "hint": "Optional, e.g. https://192.168.1.1. With a password set, the scanner logs in to the router every 5 minutes, "
+                     "reads its list of devices (names, MACs, WiFi band) and logs out. It never changes anything on the router.",
+             "restart": ["lanscan"]},
+            {"key": "ROUTER_TYPE", "default": "huawei_hilink", "label": "Router type", "type": "select",
+             "options": ["huawei_hilink"], "hint": "Huawei HiLink routers (web API) are the only type so far.",
+             "restart": ["lanscan"]},
+            {"key": "ROUTER_USER", "default": "admin", "label": "Router user", "type": "text", "pattern": r"[A-Za-z0-9_.@-]{0,32}",
+             "restart": ["lanscan"]},
+            {"key": "ROUTER_PASSWORD", "default": "", "label": "Router password", "type": "password",
+             "hint": "The router admin password, stored in plain text in .env and never shown again; clear the box to remove it. "
+                     "After one refused login the scanner stops trying, so the router cannot lock its admin account: to try "
+                     "the same password again, clear it, save, then enter it again. Changing the address, type or user needs "
+                     "the password typed again in the same save.",
+             "restart": ["lanscan"]},
+        ],
+    },
+    {
         "id": "misc",
         "title": "Advanced",
         "icon": "⚙️",
@@ -160,6 +182,15 @@ def check_cidr(v: str) -> str:
     return str(net)
 
 
+def check_router_url(v: str) -> str:
+    u = urlsplit(v)
+    if u.scheme not in ("http", "https") or u.username or u.password or u.path not in ("", "/") or u.query or u.fragment:
+        raise ValueError("use http:// or https:// and the router's IP address only, e.g. https://192.168.1.1")
+    u.port  # raises ValueError for a port that is not a number
+    check_ip(u.hostname or "")
+    return f"{u.scheme}://{u.netloc}"
+
+
 def check_tz(v: str) -> str:
     try:
         ZoneInfo(v)
@@ -181,7 +212,8 @@ def _is_url(v: str) -> bool:
 
 
 _ITEM = {"host": _is_host, "url": _is_url, "any": lambda v: _is_host(v) or _is_url(v)}
-_CHECK = {"ip": check_ip, "cidr": check_cidr, "tz": check_tz}
+_CHECK = {"ip": check_ip, "cidr": check_cidr, "tz": check_tz, "router_url": check_router_url}
+ROUTER_TARGET = ("ROUTER_URL", "ROUTER_TYPE", "ROUTER_USER")  # where the stored router password would be sent
 MAX_TAGS = 20
 
 
@@ -263,6 +295,11 @@ def validate(updates: dict, env: dict[str, str]) -> tuple[dict[str, str], list[s
             continue
         if val != current[key]:
             changed[key] = val
+    # The page has no login: whoever does not know the stored router password must not point it at another address.
+    if env.get("ROUTER_PASSWORD") and any(k in changed for k in ROUTER_TARGET) and \
+            str(updates.get("ROUTER_PASSWORD", MASK)).strip() == MASK:
+        errors.append("Router address, type or user changed: type the router password again in the same save "
+                      "(a stored password is never sent to a new address without it).")
     if not errors:
         try:
             errors = timing_errors({**current, **changed}, env)
@@ -393,6 +430,7 @@ _Q = {
     "since": "time() - max(last_over_time(timestamp(ism_outage_active == 1)[7d:1m]))",
     "bytes": "sum(increase(internet_speedtest_download_bytes_total[7d]) + increase(internet_speedtest_upload_bytes_total[7d]))",
     "runs": "sum(changes(internet_speedtest_download_bytes_total[7d]))",
+    "router_list": "max by (state) (lan_router_list_status)",  # no series = the router device list is off
 }
 
 
@@ -475,6 +513,20 @@ def build_status() -> dict:
     else:
         speed = _row("ok", "Off.", "No speed test traffic is sent.")
 
+    states = {m.get("state") for m, v in (r["router_list"] or []) if v == 1}
+    if "blocked" in states:
+        router_list = _row("attention", "Login refused.", "The scanner stopped trying so the router cannot lock its admin "
+                           "account. Check the router password in Settings: to try the same one again, clear it, save, "
+                           "then enter it again.")
+    elif "ok" in states:
+        router_list = _row("ok", "On.", "Names, MACs and WiFi band come from the router's device list.")
+    elif "error" in states:
+        router_list = _row("wait", "Not read at the last try.", "The scanner tries again every 5 minutes; see the container logs.")
+    elif "waiting" in states:
+        router_list = _row("wait", "Starting up.", "The first read follows the next network scan.")
+    else:
+        router_list = None  # off, or unknown: no row
+
     # Status at a glance: same verdict order as the rules (local fault first, then ISP, else up).
     fault, state = _num(r["fault"]), "unknown"
     if fresh == 1:
@@ -494,7 +546,7 @@ def build_status() -> dict:
         "seconds_since_outage": _num(r["since"]),
     }
     attention = any(x["state"] == "attention" for x in (router, data))
-    return {"updated": int(time.time()), "setup": {"router": router, "data": data, "speedtest": speed},
+    return {"updated": int(time.time()), "setup": {"router": router, "data": data, "speedtest": speed, "router_list": router_list},
             "status": status, "primary": "settings" if attention else "dashboard"}
 
 

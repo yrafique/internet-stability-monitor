@@ -202,7 +202,7 @@ class HomeTest(Base):
         """Healthy Prometheus answers keyed by the _Q names; over= replaces an answer (None = unreachable, [] = no series)."""
         data = {"fresh": [({}, 1)], "local": [], "fault": [({}, 0)], "all_down": [({}, 0)], "any_up": [({}, 1)],
                 "rtt": [({}, 42.4)], "loss": [({}, 0.0)], "gateway": [({"source": "env"}, 1)], "active": [({}, 0)],
-                "since": [({}, 7200)], "bytes": [({}, 3.0e8)], "runs": [({}, 3)]}
+                "since": [({}, 7200)], "bytes": [({}, 3.0e8)], "runs": [({}, 3)], "router_list": []}
         data.update(over)
         by_expr = {sapp._Q[k]: v for k, v in data.items()}
         return mock.patch.object(sapp, "_prom", lambda expr: by_expr[expr])
@@ -292,6 +292,73 @@ class HomeTest(Base):
     def test_foreign_host_refused(self):
         for url in ("/", "/api/status", "/settings"):
             self.assertEqual(self.c.get(url, base_url="http://attacker.example:8080").status_code, 400, url)
+
+
+class RouterListTest(Base):
+    """Optional router device list: the password is write-only and cannot be redirected by someone who does not know it."""
+    PW = "Router-Sentinel-pw-4e1"
+    GET, canned, status = HomeTest.GET, HomeTest.canned, HomeTest.status
+
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.object(sapp, "STARTED", 0)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def store(self):
+        with open(self.path, "a") as fh:
+            fh.write(f"ROUTER_URL=https://192.168.1.1\nROUTER_PASSWORD={self.PW}\n")
+
+    def test_password_never_returned_by_any_route(self):
+        self.store()
+        page = self.c.get("/settings", **self.GET).get_data(as_text=True)
+        self.assertNotIn(self.PW, page)
+        self.assertIn('data-key="ROUTER_PASSWORD" data-type="text" value="********"', page)  # shown only as set
+        r = self.save({"ROUTER_PASSWORD": self.PW + "-new"})
+        self.assertEqual(r.json["saved"], ["ROUTER_PASSWORD"])
+        self.assertNotIn(self.PW, r.get_data(as_text=True))
+        bad = self.save({"ROUTER_PASSWORD": "it's-" + self.PW})  # cannot be stored: refused, not echoed
+        self.assertEqual(bad.status_code, 400)
+        self.assertNotIn(self.PW, bad.get_data(as_text=True))
+        for state in ("ok", "blocked", "error"):
+            body = json.dumps(self.status(router_list=[({"state": state}, 1)]))
+            self.assertNotIn(self.PW, body)
+        self.assertNotIn(self.PW, self.c.get("/", **self.GET).get_data(as_text=True))
+        self.assertNotIn(self.PW, json.dumps(self.post("/api/restart", {"containers": ["lanscan"]}).json))
+
+    def test_target_change_needs_the_password_again(self):
+        self.store()
+        for change in ({"ROUTER_URL": "https://192.168.1.250"}, {"ROUTER_USER": "other"},
+                       {"ROUTER_URL": "https://192.168.1.250", "ROUTER_PASSWORD": sapp.MASK}):
+            r = self.save(change)
+            self.assertEqual(r.status_code, 400, change)
+            self.assertIn("type the router password again", r.json["errors"][0])
+        self.assertIn("ROUTER_URL=https://192.168.1.1\n", self.text())          # nothing was written
+        r = self.save({"ROUTER_URL": "https://192.168.1.250", "ROUTER_PASSWORD": self.PW})
+        self.assertEqual((r.status_code, r.json["saved"]), (200, ["ROUTER_URL"]))  # same password typed: allowed
+        self.assertEqual(self.save({"ROUTER_USER": "other", "ROUTER_PASSWORD": ""}).status_code, 200)  # or cleared
+        self.assertEqual(envfile.read(self.path)["ROUTER_PASSWORD"], "")
+        self.assertEqual(self.save({"ROUTER_URL": "http://192.168.1.2"}).status_code, 200)  # no stored password
+
+    def test_router_url_is_a_private_ip_and_nothing_else(self):
+        self.assertEqual(sapp.check_router_url("https://192.168.1.1/"), "https://192.168.1.1")
+        self.assertEqual(sapp.check_router_url("http://192.168.1.1:8080"), "http://192.168.1.1:8080")
+        for bad in ("ftp://192.168.1.1", "https://8.8.8.8", "https://router.lan", "https://u:p@192.168.1.1",
+                    "https://192.168.1.1/api/x", "https://192.168.1.1?a=1", "https://192.168.1.1:port", "192.168.1.1"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                sapp.check_router_url(bad)
+
+    def test_router_settings_restart_only_lanscan(self):
+        self.assertEqual(sapp.restarts_for({k: "" for k in ("ROUTER_URL", "ROUTER_TYPE", "ROUTER_USER", "ROUTER_PASSWORD")}),
+                         ["lanscan"])
+        self.assertIn("ROUTER_PASSWORD", sapp.SECRETS)
+
+    def test_status_row_only_when_configured(self):
+        self.assertIsNone(self.status()["setup"]["router_list"])  # off: no series, no row
+        blocked = self.status(router_list=[({"state": "blocked"}, 1)])["setup"]["router_list"]
+        self.assertEqual((blocked["state"], blocked["text"]), ("attention", "Login refused."))
+        self.assertEqual(self.status(router_list=[({"state": "ok"}, 1)])["setup"]["router_list"]["state"], "ok")
+        self.assertIsNone(self.status(router_list=None)["setup"]["router_list"])  # Prometheus down: unknown, no row
 
 
 class EnvfileTest(unittest.TestCase):

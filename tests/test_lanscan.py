@@ -204,6 +204,83 @@ class ScanOnceTest(unittest.TestCase):
         self.assertEqual(seen, [lanscan.NMAP_TIMEOUT])
 
 
+class RouterListMergeTest(unittest.TestCase):
+    """The optional router device list fills gaps by IP; the scanner's own data and online probe always win."""
+    _run = ScanOnceTest._run
+    _info, _dev = staticmethod(ScanOnceTest._info), staticmethod(ScanOnceTest._dev)
+
+    def _run_with(self, router_devices, devices, details=None, state="ok"):
+        from types import SimpleNamespace
+        from unittest import mock
+        fake = SimpleNamespace(poll=lambda: router_devices, state=state, message=f"test {state}")
+        with mock.patch.object(lanscan, "ROUTER", fake), \
+                mock.patch.object(lanscan, "_oui_db", {"00:00:5e": "Icann, Iana Department"}):
+            self._run(devices, details=details)
+
+    @staticmethod
+    def _r(ip, mac, name="", band="5GHz", vendor_class="", active=True):
+        return {"ip": ip, "mac": mac, "name": name, "active": active, "band": band, "vendor_class": vendor_class}
+
+    def test_off_changes_nothing(self):
+        from prometheus_client import REGISTRY
+        self.assertIsNone(lanscan.ROUTER)  # no ROUTER_URL / ROUTER_PASSWORD in the test environment
+        lanscan.ROUTER_STATUS.clear()  # other tests share the registry
+        self._run(self._dev("192.168.1.9", "Alexs-iPhone"))
+        self.assertEqual(self._info(), [{"ip": "192.168.1.9", "mac": "", "hostname": "Alexs-iPhone", "vendor": "",
+                                         "os_family": "", "device_type": "Phone", "mdns_name": "", "band": ""}])
+        self.assertEqual([m for m in REGISTRY.collect() if m.name == "lan_router_list_status"][0].samples, [])
+
+    def test_router_fills_mac_vendor_name_band_and_os_hint(self):
+        nat = {**self._dev("192.168.1.20", "192.168.1.20"), **self._dev("192.168.1.21", "192.168.1.21"),
+               **self._dev("192.168.1.22", "192.168.1.22")}  # Docker Desktop: no MAC, no name
+        self._run_with([self._r("192.168.1.20", "00:00:5e:00:53:01", "Living-Room-TV", "2.4GHz", "android-dhcp-14"),
+                        self._r("192.168.1.21", "aa:bb:cc:00:53:02", "", vendor_class="android-dhcp-14"),
+                        self._r("192.168.1.22", "00:00:5e:00:53:03", "", vendor_class="MSFT 5.0")], nat)
+        by_ip = {l["ip"]: l for l in self._info()}
+        self.assertEqual(by_ip["192.168.1.20"], {"ip": "192.168.1.20", "mac": "00:00:5e:00:53:01", "hostname": "Living-Room-TV",
+                                                 "vendor": "Icann, Iana Department", "os_family": "android-dhcp-14",
+                                                 "device_type": "TV / Streaming", "mdns_name": "", "band": "2.4GHz"})
+        self.assertEqual((by_ip["192.168.1.21"]["vendor"], by_ip["192.168.1.21"]["device_type"]),
+                         ("Randomized MAC", "Google / Android"))  # vendor class beats "private MAC"
+        self.assertEqual(by_ip["192.168.1.22"]["device_type"], "Windows PC")
+
+    def test_local_data_wins_and_mac_available_stays_the_scanners_own(self):
+        from prometheus_client import REGISTRY
+        lanscan._mdns_names["192.168.1.30"] = "tv.local"
+        try:
+            dev = {"192.168.1.30": {"mac": "aa:aa:aa:aa:aa:30", "vendor": "Acme", "hostname": "192.168.1.30", "rtt_ms": 1.0, "up": True}}
+            self._run_with([self._r("192.168.1.30", "aa:bb:cc:00:53:30", "Other-Name", "5GHz")], dev)
+        finally:
+            del lanscan._mdns_names["192.168.1.30"]
+        l = self._info()[0]
+        self.assertEqual((l["mac"], l["vendor"], l["hostname"], l["band"]), ("aa:aa:aa:aa:aa:30", "Acme", "tv.local", "5GHz"))
+        self._run_with([self._r("192.168.1.31", "aa:bb:cc:00:53:31", "Phone")], self._dev("192.168.1.31", "192.168.1.31"))
+        self.assertEqual(REGISTRY.get_sample_value("lan_scan_info", {"subnet": "192.168.1.0/24", "source": lanscan.SUBNET_SOURCE,
+                                                                     "mac_available": "false"}), 1)
+
+    def test_router_never_sets_online_and_adds_no_device(self):
+        from prometheus_client import REGISTRY
+        asleep = {"192.168.1.40": {"mac": "", "vendor": "", "hostname": "192.168.1.40", "rtt_ms": 0.0, "up": False}}
+        self._run_with([self._r("192.168.1.40", "aa:bb:cc:00:53:40", "Pixel-7", active=True),
+                        self._r("192.168.1.41", "aa:bb:cc:00:53:41", "Router-Only", active=True)], asleep)
+        self.assertEqual([l["ip"] for l in self._info()], ["192.168.1.40"])
+        self.assertEqual(REGISTRY.get_sample_value("lan_device_online", {"ip": "192.168.1.40"}), 0)
+        self.assertEqual(REGISTRY.get_sample_value("lan_devices_total"), 1)
+        self.assertEqual(REGISTRY.get_sample_value("lan_devices_online"), 0)
+
+    def test_router_name_keeps_a_named_host_from_being_typed_by_its_ports(self):
+        ports = {"192.168.1.50": {"ports": [{"port": p, "service": "", "product": ""} for p in ("3000", "9090")], "os_family": ""}}
+        self._run_with([self._r("192.168.1.50", "aa:bb:cc:00:53:50", "Mac")], self._dev("192.168.1.50", "192.168.1.50"), ports)
+        self.assertEqual(self._info()[0]["device_type"], "Computer")  # PTR gave only the IP; ports alone say "Monitoring"
+
+    def test_reader_state_is_a_metric(self):
+        from prometheus_client import REGISTRY
+        self._run_with([], {}, state="blocked")
+        self.assertEqual(REGISTRY.get_sample_value("lan_router_list_status", {"state": "blocked"}), 1)
+        self._run_with([], {}, state="ok")
+        self.assertIsNone(REGISTRY.get_sample_value("lan_router_list_status", {"state": "blocked"}))  # one state at a time
+
+
 class ClassifyTest(unittest.TestCase):
     def _name(self, hostname, ports=(), products=""):
         return lanscan._classify_device("", "", "", "", list(ports), hostname=hostname, products=products)

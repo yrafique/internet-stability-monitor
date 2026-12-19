@@ -56,6 +56,7 @@
 
   ul { list-style: none; margin: 0; padding: 0; }
   .row { display: flex; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .row[hidden] { display: none; }
   .row:first-child { border-top: 0; padding-top: 0; } .row:last-child { padding-bottom: 0; }
   .row .icon { width: 24px; height: 24px; font-size: .875rem; margin-top: 1px; }
   .row b { display: block; }
@@ -95,6 +96,7 @@
       <li class="row unknown" id="row-router"><span class="icon" aria-hidden="true">…</span><div><b>Router</b><span class="tag">Checking…</span></div></li>
       <li class="row unknown" id="row-data"><span class="icon" aria-hidden="true">…</span><div><b>Data</b><span class="tag">Checking…</span></div></li>
       <li class="row unknown" id="row-speedtest"><span class="icon" aria-hidden="true">…</span><div><b>Speed test</b><span class="tag">Checking…</span></div></li>
+      <li class="row unknown" id="row-routerlist" hidden><span class="icon" aria-hidden="true">…</span><div><b>Router device list</b></div></li>
     </ul>
   </section>
 
@@ -168,6 +170,8 @@
     row('row-router', 'Router', d.setup.router);
     row('row-data', 'Data', d.setup.data);
     row('row-speedtest', 'Speed test', d.setup.speedtest);
+    $('row-routerlist').hidden = !d.setup.router_list;  // shown only when the optional reader is configured
+    if (d.setup.router_list) row('row-routerlist', 'Router device list', d.setup.router_list);
 
     var primary = d.primary === 'settings' ? $('btn-set') : $('btn-dash');
     var other = primary === $('btn-set') ? $('btn-dash') : $('btn-set');

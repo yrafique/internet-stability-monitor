@@ -4811,6 +4811,33 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "Band"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "empty",
+                      "result": {
+                        "text": "n/a",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "MAC"
             },
             "properties": [
@@ -4978,8 +5005,9 @@
               "mdns_name": 3,
               "os_family": 4,
               "vendor": 5,
-              "Value #A": 7,
-              "Value #B": 8
+              "band": 7,
+              "Value #A": 8,
+              "Value #B": 9
             },
             "renameByName": {
               "device_type": "Type",
@@ -4989,6 +5017,7 @@
               "mdns_name": "mDNS Name",
               "os_family": "OS",
               "vendor": "Vendor",
+              "band": "Band",
               "Value #A": "Online",
               "Value #B": "RTT (ms)"
             }
@@ -4996,7 +5025,7 @@
         }
       ],
       "type": "table",
-      "description": "Every device the last scan found. Offline = known (e.g. from the router's DNS) but not answering ping. MAC/Vendor show n/a when the scanner has no ARP access (Docker Desktop on Mac/Windows), except for devices the router names by their MAC. One row per IP: if a device's labels changed within the last 5 minutes, only the newest is shown."
+      "description": "Every device the last scan found. Offline = known (e.g. from the router's DNS) but not answering ping. MAC/Vendor show n/a when the scanner has no ARP access (Docker Desktop on Mac/Windows), except for devices the router names by their MAC, or when the optional router device list is on (Settings), which also fills Band (2.4/5 GHz WiFi). Online is always the scanner's own probe. One row per IP: if a device's labels changed within the last 5 minutes, only the newest is shown."
     },
     {
       "datasource": {

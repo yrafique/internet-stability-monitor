@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LAN device scanner: nmap + mDNS + SSDP + DHCP. Exposes Prometheus metrics on :8001."""
+"""LAN device scanner: nmap + mDNS + SSDP + DHCP (+ the router's device list if configured). Metrics on :8001."""
 import ipaddress
 import os
 import re
@@ -15,6 +15,8 @@ import defusedxml.ElementTree as ET
 import nmap
 from prometheus_client import Gauge, start_http_server
 from zeroconf import ServiceBrowser, ServiceListener, Zeroconf
+
+import router_hosts
 
 
 def _collect_own_ips() -> set[str]:
@@ -137,7 +139,7 @@ NMAP_OUI_PATH        = "/usr/share/nmap/nmap-mac-prefixes"
 
 DEVICE_INFO = Gauge(
     "lan_device_info", "LAN device metadata (info metric)",
-    ["ip", "mac", "hostname", "vendor", "os_family", "device_type", "mdns_name"],
+    ["ip", "mac", "hostname", "vendor", "os_family", "device_type", "mdns_name", "band"],
 )
 DEVICE_ONLINE   = Gauge("lan_device_online",         "1 if device responded",          ["ip"])
 DEVICE_RTT      = Gauge("lan_device_rtt_ms",         "ARP round-trip time (ms)",       ["ip"])
@@ -149,6 +151,13 @@ SCAN_SUCCESS    = Gauge("lan_scan_success",          "1 if the last discovery sc
 LAST_SUCCESS    = Gauge("lan_scan_last_success_unixtime", "Unix time of the last successful discovery scan")
 SCAN_INFO       = Gauge("lan_scan_info", "Scan config: subnet, how it was chosen, whether MACs (ARP) were seen",
                         ["subnet", "source", "mac_available"])
+ROUTER_STATUS   = Gauge("lan_router_list_status", "Router device list reader: 1 for its state (waiting/ok/error/blocked); "
+                        "no series when it is off", ["state"])
+
+# Optional: the router's own device list (ROUTER_URL + ROUTER_PASSWORD). None = off, nothing below changes.
+ROUTER_BLOCK_PATH = "/data/router_list_block.json"  # remembers a refused login across restarts (no password in it)
+ROUTER = router_hosts.from_env(os.environ, ROUTER_BLOCK_PATH)
+_router_said = ""
 
 # The router names a device that sent no hostname after its MAC (aa-bb-cc-dd-ee-ff); that is a MAC, not a name.
 _MAC_NAME = re.compile(r"(?:[0-9a-f]{2}-){5}[0-9a-f]{2}", re.IGNORECASE)
@@ -465,7 +474,7 @@ def _classify_device(vendor: str, os_family: str, mdns: str, ssdp: str, ports: l
         (["vantiva", "hitron", "rogers", "arris", "technicolor"], "Router / Modem"),
         (["netgear", "asus", "linksys", "ubiquiti", "mikrotik", "zyxel", "d-link"], "Network Device"),
         (["synology", "qnap", "drobo", "readynas"],              "NAS"),
-        (["windows", "microsoft", "workstation"],                "Windows PC"),
+        (["windows", "microsoft", "workstation", "msft"],        "Windows PC"),  # "MSFT 5.0": Windows' DHCP vendor class
         (["linux", "ubuntu", "debian", "centos", "fedora"],      "Linux Device"),
         (["randomized"],                                         "Mobile Device"),
     ]
@@ -604,6 +613,20 @@ def _nmap_details(nm: nmap.PortScanner, ips: list[str]) -> dict[str, dict]:
     return results
 
 
+def _router_devices() -> dict[str, dict]:
+    """ip -> the router's entry for that address (router_hosts); {} when the reader is off."""
+    global _router_said
+    if ROUTER is None:
+        return {}
+    devices = ROUTER.poll()  # reads the router only when its poll interval is due
+    ROUTER_STATUS.clear()
+    ROUTER_STATUS.labels(state=ROUTER.state).set(1)
+    if ROUTER.message != _router_said:
+        _router_said = ROUTER.message
+        print(f"[lanscan] router device list: {ROUTER.message}", flush=True)
+    return {d["ip"]: d for d in devices if d["ip"]}
+
+
 def _scan_once() -> None:
     if not LAN_SUBNET:  # no acceptable subnet (see the startup log): report failure, scan nothing
         SCAN_SUCCESS.set(0)
@@ -617,6 +640,7 @@ def _scan_once() -> None:
         return
     current_online = {ip for ip, d in devices.items() if d["up"]}
     details = _nmap_details(nm, list(current_online))
+    router = _router_devices()
 
     DEVICE_INFO.clear()
     DEVICE_ONLINE.clear()
@@ -633,14 +657,16 @@ def _scan_once() -> None:
 
     for ip, info in devices.items():
         det       = details.get(ip, {})
+        r         = router.get(ip, {})  # fills gaps only; never decides online, never adds a device
         ports     = det.get("ports", [])
-        os_family = det.get("os_family", "")
+        os_family = det.get("os_family", "") or r.get("vendor_class", "")  # DHCP vendor class as an OS hint
         mdns_name = mdns_snapshot.get(ip, "")
         ssdp_name = ssdp_snapshot.get(ip, "")
         dhcp_name = mac_snapshot.get(info["mac"]) or dhcp_snapshot.get(ip, "")  # MAC first: an IP may have been re-leased
         port_nums = [p["port"] for p in ports]
-        best_hostname = mdns_name or dhcp_name or info["hostname"]
-        mac, vendor   = info["mac"], info["vendor"]
+        best_hostname = mdns_name or dhcp_name or r.get("name") or info["hostname"]
+        mac           = info["mac"] or r.get("mac", "")  # the scanner's own (ARP) MAC wins
+        vendor        = info["vendor"] or (_vendor_from_oui(mac) if mac else "")
         if _MAC_NAME.fullmatch(best_hostname):  # a MAC the router gave us: show it as MAC (+ vendor / "Randomized MAC")
             mac = mac or best_hostname.replace("-", ":").lower()
             vendor = vendor or _vendor_from_oui(mac)
@@ -651,7 +677,7 @@ def _scan_once() -> None:
         DEVICE_INFO.labels(
             ip=ip, mac=mac, hostname=best_hostname,
             vendor=vendor, os_family=os_family,
-            device_type=device_type, mdns_name=mdns_name,
+            device_type=device_type, mdns_name=mdns_name, band=r.get("band", ""),
         ).set(1)
         DEVICE_ONLINE.labels(ip=ip).set(1 if info["up"] else 0)
         if info["rtt_ms"] > 0:
