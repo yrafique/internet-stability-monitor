@@ -284,7 +284,7 @@ GRAFANA_URL=http://localhost:3000 python3 tests/grafana/api_test.py
 ```
 
 CI (`.github/workflows/tests.yml`) runs the unit, Prometheus rule and Grafana API tests on every push to `main`
-and every pull request (not the screenshot tests).
+and every pull request (not the screenshot tests); because the runner is a new install it runs the API test with `RANGES=15m,1h`, load tests off and the Docker bridge as `GATEWAY_IP`.
 
 README images: `python3 docs/assets/build_assets.py` rewrites the light and dark SVGs in `docs/assets/`.
 `NODE_PATH=tests/grafana/node_modules node docs/assets/frame.js raw.png docs/screenshots/<name>.png` frames a
