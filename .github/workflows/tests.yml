@@ -31,8 +31,9 @@ jobs:
         run: for i in $(seq 60); do curl -sf localhost:3000/api/health && exit 0; sleep 5; done; exit 1
       - name: wait for the first probe cycle (up to 5 min; fails if it never finishes)
         run: |
-          # each series exists only once its probe finished; "offset 75s" because the API test queries up to 60 s ago
-          q='count(ism_gateway_info offset 75s) and count(lan_scan_info offset 75s) and count(internet_path_hop_rtt_avg_ms offset 75s) and count(internet:ping_rtt:zscore offset 75s) and count(internet:ping_rtt:seasonal_ratio offset 75s)'
+          # Each series needs a real value (>= 0 drops the NaN that a failed probe publishes), not just to exist.
+          # "offset 75s" because the API test queries up to 60 s ago.
+          q='count(ism_gateway_info offset 75s) and count(lan_scan_info offset 75s) and count(internet_path_hop_rtt_avg_ms offset 75s >= 0) and count(internet_ping_rtt_avg_ms{role="gateway"} offset 75s >= 0) and count(internet_ping_rtt_avg_ms{role="internet"} offset 75s >= 0) and count(internet:ping_rtt:zscore offset 75s > -1e9) and count(internet:ping_rtt:seasonal_ratio offset 75s > -1e9)'
           for i in $(seq 30); do
             curl -sf --get localhost:9090/api/v1/query --data-urlencode "query=$q" | grep -q '"result":\[{' && exit 0
             sleep 10
@@ -44,4 +45,11 @@ jobs:
         run: python3 tests/grafana/api_test.py
       - name: container logs
         if: failure()
-        run: docker compose logs --tail=200
+        run: |
+          docker compose logs --tail=200 | grep -av 'logger=\|GET /' || true
+          for q in internet_ping_rtt_avg_ms internet_ping_packet_loss_ratio internet_path_hop_rtt_avg_ms; do
+            echo "== $q"; curl -s --get localhost:9090/api/v1/query --data-urlencode "query=$q"; echo
+          done
+          for t in $(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$(docker compose ps -q ism)") 1.1.1.1; do
+            docker compose exec -T ism python3 -c "import sys; from icmplib import ping; h = ping(sys.argv[1], count=3, timeout=2, privileged=True); print('direct ping', sys.argv[1], 'alive' if h.is_alive else 'no reply', h.avg_rtt)" "$t"
+          done
