@@ -1,44 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="800" height="400" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 352" width="640" height="352" role="img" aria-labelledby="t d">
 <title id="t">Internet Stability Monitor</title>
-<desc id="d">A latency trace for the internet and one for the router. The internet trace spikes, then breaks off with failed probes marked as crosses while the router keeps answering; the gap is marked Outage and the verdict is ISP.</desc>
-<style>svg{--page:#0d1117;--ink:#e6edf3;--muted:#9ea7b3;--healthy:#73bf69;--degraded:#ff9830;--outage:#f2495c;--local:#5794f2;--isp:#b877d9;--on:#0d1117;--line:#30363d}
-text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:var(--ink)}
-.display{font-size:44px;font-weight:700;letter-spacing:-1px}
-.title{font-size:21px;font-weight:650;letter-spacing:-.2px}
-.body{font-size:19px;font-weight:500}
-.cap{font-size:17px;font-weight:500;fill:var(--muted);letter-spacing:.1px}
-.data{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:16px;font-weight:500;letter-spacing:0}
-.muted{fill:var(--muted)} .b{font-weight:700}
-.halo{paint-order:stroke;stroke:var(--page);stroke-width:8px;stroke-linejoin:round}
-
-@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-@keyframes fade{from{opacity:0}to{opacity:1}}
-@keyframes grow{from{transform:scaleX(0.409)}to{transform:none}}
-@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.tr{fill:none;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1;
-  animation:draw linear both}
-.f{animation:fade .2s ease-out both}
-.band{transform-box:fill-box;transform-origin:0 0;animation:fade .2s ease-out both,grow linear both}
-.chip{animation:rise .4s cubic-bezier(.2,.8,.2,1) both}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}
-</style>
-
-<text x="32" y="66" class="display">Internet Stability Monitor</text>
-<text x="32" y="104" class="body muted" style="font-size:21px">Every drop, spike and slowdown, and which side of your router caused it.</text>
-<rect class="band" style="animation-delay:1.91s,1.91s;animation-duration:.2s,0.40s" x="462" y="150" width="132" height="186" rx="10" fill="var(--outage)" fill-opacity=".12"/>
-<text class="f title" style="animation-delay:1.91s;fill:var(--outage)" x="528" y="142" text-anchor="middle">Outage</text>
-<text x="32" y="219" class="title" style="fill:var(--isp)">Internet</text>
-<text x="32" y="309" class="title" style="fill:var(--local)">Router</text>
-<polyline class="tr" pathLength="1" style="stroke:var(--isp);animation-delay:0.20s;animation-duration:1.46s" points="150,210.6 168,213.2 186,212.3 204,208.5 222,208.3 240,208.6 258,211.4 276,208.1 294,182.2 312,171.6 330,178.6 348,207.2 366,212.7 384,211.0 402,208.5 420,209.6 438,211.4 456,212.7"/>
-<polyline class="tr" pathLength="1" style="stroke:var(--degraded);stroke-width:3.4;animation-delay:0.80s;animation-duration:0.34s" points="276,208.1 294,182.2 312,171.6 330,178.6 348,207.2"/>
-<text class="f cap b" style="animation-delay:0.97s;fill:var(--degraded);font-size:19px" x="312" y="152" text-anchor="middle">Spike</text>
-<path class="f" style="animation-delay:1.74s" d="M469.8 207.8l8.4 8.4M478.2 207.8l-8.4 8.4" fill="none" stroke="var(--outage)" stroke-width="3" stroke-linecap="round"/><path class="f" style="animation-delay:1.83s" d="M487.8 207.8l8.4 8.4M496.2 207.8l-8.4 8.4" fill="none" stroke="var(--outage)" stroke-width="3" stroke-linecap="round"/><path class="f" style="animation-delay:1.91s" d="M505.8 207.8l8.4 8.4M514.2 207.8l-8.4 8.4" fill="none" stroke="var(--outage)" stroke-width="3" stroke-linecap="round"/><path class="f" style="animation-delay:2.00s" d="M523.8 207.8l8.4 8.4M532.2 207.8l-8.4 8.4" fill="none" stroke="var(--outage)" stroke-width="3" stroke-linecap="round"/><path class="f" style="animation-delay:2.09s" d="M541.8 207.8l8.4 8.4M550.2 207.8l-8.4 8.4" fill="none" stroke="var(--outage)" stroke-width="3" stroke-linecap="round"/><path class="f" style="animation-delay:2.17s" d="M559.8 207.8l8.4 8.4M568.2 207.8l-8.4 8.4" fill="none" stroke="var(--outage)" stroke-width="3" stroke-linecap="round"/><path class="f" style="animation-delay:2.26s" d="M577.8 207.8l8.4 8.4M586.2 207.8l-8.4 8.4" fill="none" stroke="var(--outage)" stroke-width="3" stroke-linecap="round"/>
-<polyline class="tr" pathLength="1" style="stroke:var(--isp);animation-delay:2.34s;animation-duration:0.77s" points="600,201.9 618,209.3 636,212.6 654,210.5 672,212.8 690,211.6 708,215.6 726,213.3 744,213.6 762,215.9"/>
-<polyline class="tr" pathLength="1" style="stroke:var(--local);animation-delay:0.20s;animation-duration:2.91s" points="150,301.0 168,300.8 186,301.6 204,302.0 222,301.8 240,300.9 258,302.9 276,302.4 294,301.7 312,303.0 330,300.9 348,301.1 366,302.4 384,302.1 402,300.8 420,302.5 438,301.5 456,301.9 474,302.8 492,301.3 510,302.1 528,302.6 546,303.3 564,301.8 582,301.0 600,300.7 618,302.7 636,303.1 654,302.5 672,302.2 690,303.0 708,301.9 726,300.8 744,302.4 762,302.9"/>
-<text class="f cap" style="animation-delay:2.20s;fill:var(--local);font-size:19px" x="528" y="286" text-anchor="middle">still answers</text>
-<text class="f cap" style="animation-delay:1.83s;fill:var(--outage);font-size:19px" x="528" y="246" text-anchor="middle">no reply</text>
-<g class="chip" style="animation-delay:2.49s">
-<path d="M528 336v14" stroke="var(--isp)" stroke-width="2"/>
-<rect x="444" y="351" width="168" height="34" rx="17" fill="var(--isp)"/><text x="528" y="374" text-anchor="middle" class="body b" style="fill:var(--on);font-size:17px">Verdict: ISP</text>
-</g>
+<desc id="d">Two latency traces, one for the internet and one for the router. The internet trace spikes, then stops answering for several rounds, marked as failed probes in an outage band, while the router keeps answering. The verdict is ISP.</desc>
+<style>@keyframes pulse{from{opacity:.5;transform:scale(1)}to{opacity:0;transform:scale(3.2)}}.ring{transform-box:fill-box;transform-origin:center;animation:pulse 2.4s ease-out infinite}@media (prefers-reduced-motion:reduce){.ring{animation:none}}</style>
+<rect x="1" y="1" width="638" height="350" rx="18" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+<rect x="380" y="74" width="140" height="196" rx="12" fill="#251e26"/>
+<text x="450" y="58" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="24" font-weight="700" fill="#f2495c" text-anchor="middle">Outage</text>
+<text x="264" y="58" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="24" font-weight="700" fill="#ff9830" text-anchor="middle">Spike</text>
+<text x="24" y="131" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#b877d9">Internet</text>
+<text x="24" y="245" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#5794f2">Router</text>
+<polyline fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="3" stroke="#b877d9" points="168,120.9 186,122.9 204,122.2 222,119.3 240,96.2 258,75.0 276,81.7 294,107.8 312,122.8 330,122.5 348,124.9 366,124.2"/>
+<polyline fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="4" stroke="#ff9830" points="240,96.2 258,75.0 276,81.7 294,107.8"/>
+<path d="M385.8 117.8l8.4 8.4M394.2 117.8l-8.4 8.4" fill="none" stroke="#f2495c" stroke-width="3" stroke-linecap="round"/><path d="M403.8 117.8l8.4 8.4M412.2 117.8l-8.4 8.4" fill="none" stroke="#f2495c" stroke-width="3" stroke-linecap="round"/><path d="M421.8 117.8l8.4 8.4M430.2 117.8l-8.4 8.4" fill="none" stroke="#f2495c" stroke-width="3" stroke-linecap="round"/><path d="M439.8 117.8l8.4 8.4M448.2 117.8l-8.4 8.4" fill="none" stroke="#f2495c" stroke-width="3" stroke-linecap="round"/><path d="M457.8 117.8l8.4 8.4M466.2 117.8l-8.4 8.4" fill="none" stroke="#f2495c" stroke-width="3" stroke-linecap="round"/><path d="M475.8 117.8l8.4 8.4M484.2 117.8l-8.4 8.4" fill="none" stroke="#f2495c" stroke-width="3" stroke-linecap="round"/><path d="M493.8 117.8l8.4 8.4M502.2 117.8l-8.4 8.4" fill="none" stroke="#f2495c" stroke-width="3" stroke-linecap="round"/><path d="M511.8 117.8l8.4 8.4M520.2 117.8l-8.4 8.4" fill="none" stroke="#f2495c" stroke-width="3" stroke-linecap="round"/>
+<text x="450" y="168" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="22" font-weight="700" fill="#f2495c" text-anchor="middle">no reply</text>
+<polyline fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="3" stroke="#b877d9" points="528,121.7 546,123.8 564,120.5 582,122.2 600,123.4"/>
+<polyline fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="3" stroke="#5794f2" points="168,235.2 186,235.0 204,235.7 222,236.0 240,235.8 258,235.0 276,236.8 294,235.3 312,237.1 330,235.8 348,234.9 366,235.5 384,235.1 402,236.8 420,236.2 438,235.7 456,235.0 474,235.3 492,235.8 510,236.2 528,235.5 546,236.5 564,236.2 582,236.9 600,235.5"/>
+<text x="450" y="212" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="22" font-weight="700" fill="#5794f2" text-anchor="middle">answers</text>
+<circle class="ring" cx="612" cy="123.4" r="6" fill="#b877d9" opacity="0"/><circle cx="612" cy="123.4" r="6" fill="#b877d9"/><circle class="ring" cx="612" cy="235.5" r="6" fill="#5794f2" opacity="0"/><circle cx="612" cy="235.5" r="6" fill="#5794f2"/>
+<path d="M450 270v20" stroke="#b877d9" stroke-width="2.5"/>
+<rect x="354.108" y="290" width="191.784" height="44" rx="22" fill="#b877d9"/><text x="450" y="320.64" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="24" font-weight="700" fill="#0d1117" text-anchor="middle">Verdict: ISP</text>
 </svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t d">
+<title id="t">Latency</title>
+<desc id="d">Latency icon</desc>
+<rect width="64" height="64" rx="16" fill="#1c2026"/><g fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke="#e6edf3"><path d="M8 38l5-3 4 4 4-15 4 13 4-2"/><path d="M46 37l4-3 6 2"/></g><path d="M34.8 33.3l5.4 5.4M40.2 33.3l-5.4 5.4" fill="none" stroke="#f2495c" stroke-width="3" stroke-linecap="round"/>
+</svg>
