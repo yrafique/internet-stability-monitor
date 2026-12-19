@@ -38,7 +38,7 @@ jobs:
             sleep 10
           done
           echo "first probe cycle not finished after 5 min"; exit 1
-      - name: Grafana panel API tests (15m and 1h only: a new install has no longer history)
+      - name: Grafana panel API tests (15m and 1h only, a new install has no longer history)
         env:
           RANGES: 15m,1h
         run: python3 tests/grafana/api_test.py
