@@ -84,6 +84,12 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(d["192.168.1.20"]["vendor"], "Acme")
         self.assertEqual(d["192.168.1.20"]["hostname"], "192.168.1.20")
 
+    def test_dot_hostname_is_no_name(self):
+        nm = nmap.PortScanner()
+        nm.analyse_nmap_xml_scan(FIXTURE.replace('<hostname name="router.lan" type="PTR"/>', '<hostname name="." type="PTR"/>'))
+        nm.get_nmap_last_output = lambda: FIXTURE
+        self.assertEqual(lanscan._parse_discovery(nm)["192.168.1.1"]["hostname"], "192.168.1.1")  # like any unnamed host
+
     def test_ptr_names(self):
         sl = FIXTURE.replace('<hostnames/></host>', '<hostnames><hostname name="." type="PTR"/></hostnames></host>')
         nm = nmap.PortScanner()
@@ -114,12 +120,53 @@ class ScanFailureTest(unittest.TestCase):
 
 
 class ScanOnceTest(unittest.TestCase):
-    def _run(self, devices, subnet="192.168.1.0/24"):
+    def _run(self, devices, subnet="192.168.1.0/24", details=None):
         from unittest import mock
         with mock.patch.object(lanscan, "LAN_SUBNET", subnet), \
                 mock.patch.object(lanscan, "_nmap_discovery", lambda nm: devices), \
-                mock.patch.object(lanscan, "_nmap_details", lambda nm, ips: {}):
+                mock.patch.object(lanscan, "_nmap_details", lambda nm, ips: details or {}):
             lanscan._scan_once()
+
+    @staticmethod
+    def _info():
+        from prometheus_client import REGISTRY
+        return [s.labels for m in REGISTRY.collect() if m.name == "lan_device_info" for s in m.samples]
+
+    @staticmethod
+    def _dev(ip, hostname, mac=""):
+        return {ip: {"mac": mac, "vendor": "", "hostname": hostname, "rtt_ms": 1.0, "up": True}}
+
+    def test_one_series_per_device_even_when_its_type_changes_between_scans(self):
+        ports = {"192.168.1.5": {"ports": [{"port": "80", "service": "http", "product": ""}], "os_family": ""}}
+        self._run(self._dev("192.168.1.5", "192.168.1.5"), details=ports)
+        self.assertEqual([l["device_type"] for l in self._info()], ["Web Device"])
+        self._run(self._dev("192.168.1.5", "192.168.1.5"))  # next scan: nmap found no ports this time
+        self.assertEqual([l["device_type"] for l in self._info()], ["Unknown"])  # replaced, not added
+
+    def test_mac_style_name_is_shown_as_mac_not_as_hostname(self):
+        from unittest import mock
+        with mock.patch.object(lanscan, "_oui_db", {"aa:bb:cc": "Acme Corp"}):
+            self._run({**self._dev("192.168.1.6", "AA-AA-AA-AA-AA-01"), **self._dev("192.168.1.7", "AA-BB-CC-00-11-22")})
+        by_ip = {l["ip"]: l for l in self._info()}
+        private = by_ip["192.168.1.6"]  # 0xAA has the locally-administered bit: a randomised "private address"
+        self.assertEqual((private["hostname"], private["mac"], private["vendor"], private["device_type"]),
+                         ("", "aa:aa:aa:aa:aa:01", "Randomized MAC", "Mobile Device"))
+        real = by_ip["192.168.1.7"]
+        self.assertEqual((real["hostname"], real["mac"], real["vendor"]), ("", "aa:bb:cc:00:11:22", "Randomized MAC"))
+        # 0xAA also has the local bit; a globally administered one is looked up in the OUI table:
+        with mock.patch.object(lanscan, "_oui_db", {"a8:bb:cc": "Acme Corp"}):
+            self._run(self._dev("192.168.1.8", "A8-BB-CC-00-11-22"))
+        self.assertEqual(self._info()[0]["vendor"], "Acme Corp")
+
+    def test_scan_does_not_say_arp_is_available_for_router_supplied_macs(self):
+        from prometheus_client import REGISTRY
+        self._run(self._dev("192.168.1.6", "AA-AA-AA-AA-AA-01"))
+        self.assertEqual(REGISTRY.get_sample_value("lan_scan_info", {"subnet": "192.168.1.0/24", "source": lanscan.SUBNET_SOURCE,
+                                                                     "mac_available": "false"}), 1)
+
+    def test_name_decides_the_type_in_a_scan(self):
+        self._run(self._dev("192.168.1.9", "Alexs-iPhone"))
+        self.assertEqual(self._info()[0]["device_type"], "Phone")
 
     def test_empty_lan_is_success_with_zero_devices(self):
         from prometheus_client import REGISTRY
@@ -155,6 +202,52 @@ class ScanOnceTest(unittest.TestCase):
 
         self.assertIsNone(lanscan._nmap_discovery(Fake()))
         self.assertEqual(seen, [lanscan.NMAP_TIMEOUT])
+
+
+class ClassifyTest(unittest.TestCase):
+    def _name(self, hostname, ports=(), products=""):
+        return lanscan._classify_device("", "", "", "", list(ports), hostname=hostname, products=products)
+
+    def test_names_say_what_a_device_is(self):
+        for name, want in [
+            ("iPhone", "Phone"), ("Alexs-iPhone", "Phone"), ("iPad", "Tablet"), ("Galaxy-Tab-S9", "Tablet"),
+            ("Apple-Watch", "Watch"), ("Watch", "Watch"), ("Pixel-Watch", "Watch"), ("Apple-TV-2", "TV / Streaming"),
+            ("Living-Room-TV", "TV / Streaming"), ("Chromecast", "TV / Streaming"), ("Echo-Dot", "Speaker"),
+            ("Kitchen-Soundbar", "Speaker"), ("PS5-1234", "Game Console"), ("HPPrinter", "Printer"),
+            ("Front-Door-Cam", "Camera"), ("Hall-Plug", "Smart Home / IoT"), ("homerouter.cpe", "Router / Modem"),
+            ("Wifi-Repeater", "Network Device"), ("android-0123456789abcdef", "Google / Android"),
+            ("DESKTOP-ABC1234", "Windows PC"), ("Alexs-MBP", "Computer"), ("Mac", "Computer"), ("iMac", "Computer"),
+            ("Johns-MacBook-Pro", "Computer"),
+        ]:
+            with self.subTest(name=name):
+                self.assertEqual(self._name(name), want)
+
+    def test_short_keywords_must_be_whole_words(self):
+        for name in ["settings-hub", "machine-room", "sunpcb", "192.168.1.20", "", "box"]:
+            with self.subTest(name=name):
+                self.assertEqual(self._name(name), "Unknown")
+
+    def test_name_beats_ports_ports_beat_nothing(self):
+        # a laptop that happens to run Grafana/Prometheus is still a computer; an unnamed box with those ports is "Monitoring"
+        self.assertEqual(self._name("Mac", ports=["9090", "3000"]), "Computer")
+        self.assertEqual(self._name("", ports=["9090", "3000"]), "Monitoring")
+        self.assertEqual(self._name("192.168.1.20", ports=["80"]), "Web Device")
+
+    def test_name_beats_vendor_and_mdns_text(self):
+        self.assertEqual(lanscan._classify_device("Apple, Inc.", "", "", "", [], hostname="Alexs-iPad"), "Tablet")
+        self.assertEqual(lanscan._classify_device("Apple, Inc.", "", "", "", []), "Apple Device")  # no name: vendor decides
+        self.assertEqual(lanscan._classify_device("", "", "tv.local", "", []), "TV / Streaming")  # mDNS name counts
+
+    def test_service_banner_beats_ports_but_not_vendor(self):
+        self.assertEqual(self._name("", ports=["80"], products="Acme router http admin"), "Router / Modem")
+        self.assertEqual(self._name("", ports=["80", "445"], products="Acme Laserjet 4510 series printer http config"), "Printer")
+        self.assertEqual(self._name("", ports=["80"], products="MiniUPnP"), "Network Device")
+        self.assertEqual(lanscan._classify_device("Raspberry Pi Foundation", "", "", "", [], products="Acme router"), "Raspberry Pi")
+
+    def test_unchanged_without_names_or_banners(self):
+        self.assertEqual(lanscan._classify_device("", "", "", "", ["22"]), "Linux / Server")
+        self.assertEqual(lanscan._classify_device("Randomized MAC", "", "", "", []), "Mobile Device")
+        self.assertEqual(lanscan._classify_device("", "", "", "", []), "Unknown")
 
 
 class SsdpTest(unittest.TestCase):

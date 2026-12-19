@@ -4937,7 +4937,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "lan_device_info * on (instance, ip) group_left () lan_device_online",
+          "expr": "(topk by (instance, ip) (1, timestamp(lan_device_info)) > bool 0) * on (instance, ip) group_left () lan_device_online",
           "format": "table",
           "instant": true,
           "legendFormat": "",
@@ -4996,7 +4996,7 @@
         }
       ],
       "type": "table",
-      "description": "Every device the last scan found. Offline = known (e.g. from the router's DNS) but not answering ping. MAC/Vendor show n/a when the scanner has no ARP access (Docker Desktop on Mac/Windows)."
+      "description": "Every device the last scan found. Offline = known (e.g. from the router's DNS) but not answering ping. MAC/Vendor show n/a when the scanner has no ARP access (Docker Desktop on Mac/Windows), except for devices the router names by their MAC. One row per IP: if a device's labels changed within the last 5 minutes, only the newest is shown."
     },
     {
       "datasource": {

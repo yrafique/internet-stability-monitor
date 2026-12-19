@@ -150,6 +150,9 @@ LAST_SUCCESS    = Gauge("lan_scan_last_success_unixtime", "Unix time of the last
 SCAN_INFO       = Gauge("lan_scan_info", "Scan config: subnet, how it was chosen, whether MACs (ARP) were seen",
                         ["subnet", "source", "mac_available"])
 
+# The router names a device that sent no hostname after its MAC (aa-bb-cc-dd-ee-ff); that is a MAC, not a name.
+_MAC_NAME = re.compile(r"(?:[0-9a-f]{2}-){5}[0-9a-f]{2}", re.IGNORECASE)
+
 _oui_db: dict[str, str] = {}
 _oui_lock = threading.Lock()
 
@@ -411,7 +414,42 @@ def _run_dhcp_sniffer() -> None:
         print(f"[lanscan] DHCP sniffer failed: {exc}", flush=True)
 
 
-def _classify_device(vendor: str, os_family: str, mdns: str, ssdp: str, ports: list[str]) -> str:
+# Device names and service banners say what a device is; the first matching row wins, so list specific before generic.
+# A keyword of 3 characters or less must be a whole word of the name ("tv" is not in "settings"), longer ones may be inside.
+NAME_TYPES = [
+    (["watch"],                                                        "Watch"),
+    (["ipad", "tablet", "tab", "kindle"],                              "Tablet"),
+    (["iphone", "ipod", "pixel", "galaxy", "oneplus"],                 "Phone"),
+    (["appletv", "chromecast", "firetv", "roku", "tv"],                "TV / Streaming"),
+    (["android"],                                                      "Google / Android"),  # phone, tablet or TV box
+    (["homepod", "sonos", "echo", "speaker", "soundbar"],              "Speaker"),
+    (["playstation", "xbox", "nintendo", "ps4", "ps5"],                "Game Console"),
+    (["printer", "laserjet", "officejet"],                             "Printer"),
+    (["camera", "cam", "ipcam", "doorbell"],                           "Camera"),
+    (["plug", "bulb", "lamp", "thermostat", "hue"],                    "Smart Home / IoT"),
+    (["router", "modem"],                                              "Router / Modem"),
+    (["repeater", "extender", "miniupnp"],                             "Network Device"),
+    (["desktop-"],                                                     "Windows PC"),
+    (["macbook", "imac", "macmini", "mbp", "mac", "laptop", "notebook", "pc"], "Computer"),
+]
+
+
+def _keyword_type(text: str) -> str:
+    low = text.lower()
+    words = set(re.split(r"[^a-z0-9]+", low))
+    for keywords, label in NAME_TYPES:
+        if any(k in words if len(k) <= 3 else k in low for k in keywords):
+            return label
+    return ""
+
+
+def _classify_device(vendor: str, os_family: str, mdns: str, ssdp: str, ports: list[str],
+                     hostname: str = "", products: str = "") -> str:
+    """Strongest signal first: a device's own name, then MAC vendor / OS / mDNS / SSDP, then service banners,
+    then open ports. A port only says what a device runs (a laptop can host Grafana), a name says what it is."""
+    named = _keyword_type(" ".join([hostname, mdns, ssdp]))
+    if named:
+        return named
     combined = " ".join([vendor, os_family, mdns, ssdp]).lower()
     port_set = set(ports)
 
@@ -441,6 +479,9 @@ def _classify_device(vendor: str, os_family: str, mdns: str, ssdp: str, ports: l
         if any(k in combined for k in ["kasa", "tapo", "hs1", "hs2", "ep2", "lb1"]):
             return "Smart Home / IoT"
         return "Network Device"
+    banner = _keyword_type(products)
+    if banner:
+        return banner
     if "631" in port_set or "ipp" in combined:
         return "Printer"
     if "445" in port_set or "139" in port_set:
@@ -494,7 +535,7 @@ def _parse_discovery(nm: nmap.PortScanner) -> dict[str, dict]:
             rtt = float(srtt.get(ip, "0")) / 1000.0
         except (TypeError, ValueError):
             pass
-        devices[ip] = {"mac": mac, "vendor": vendor, "hostname": h.hostname() or ip, "rtt_ms": rtt, "up": True}
+        devices[ip] = {"mac": mac, "vendor": vendor, "hostname": h.hostname().strip(".") or ip, "rtt_ms": rtt, "up": True}
     return devices
 
 
@@ -599,11 +640,17 @@ def _scan_once() -> None:
         dhcp_name = mac_snapshot.get(info["mac"]) or dhcp_snapshot.get(ip, "")  # MAC first: an IP may have been re-leased
         port_nums = [p["port"] for p in ports]
         best_hostname = mdns_name or dhcp_name or info["hostname"]
-        device_type   = _classify_device(info["vendor"], os_family, mdns_name or dhcp_name, ssdp_name, port_nums)
+        mac, vendor   = info["mac"], info["vendor"]
+        if _MAC_NAME.fullmatch(best_hostname):  # a MAC the router gave us: show it as MAC (+ vendor / "Randomized MAC")
+            mac = mac or best_hostname.replace("-", ":").lower()
+            vendor = vendor or _vendor_from_oui(mac)
+            best_hostname = ""
+        device_type   = _classify_device(vendor, os_family, mdns_name or dhcp_name, ssdp_name, port_nums,
+                                         hostname=best_hostname, products=" ".join(p["product"] for p in ports))
 
         DEVICE_INFO.labels(
-            ip=ip, mac=info["mac"], hostname=best_hostname,
-            vendor=info["vendor"], os_family=os_family,
+            ip=ip, mac=mac, hostname=best_hostname,
+            vendor=vendor, os_family=os_family,
             device_type=device_type, mdns_name=mdns_name,
         ).set(1)
         DEVICE_ONLINE.labels(ip=ip).set(1 if info["up"] else 0)
