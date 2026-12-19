@@ -49,7 +49,7 @@ few minutes (5-10 on a Pi). The container restarts after crashes and on boot unt
 |---|---|
 | Linux / Raspberry Pi | Install Docker: `curl -fsSL https://get.docker.com \| sh`. 64-bit OS recommended. Set `GATEWAY_IP`. |
 | macOS / Windows (Docker Desktop, WSL2 on Windows) | Set `GATEWAY_IP`. On Windows use `copy .env.example .env`. |
-| All | The container sits behind Docker's NAT, so the network scan uses ping discovery only (no MAC addresses or vendors) and the per-hop path starts with the Docker bridge hop. On Docker Desktop (macOS/Windows) the path trace cannot show the real hops between your machine and the target (it showed only the bridge and the target), so the per-hop view needs Linux with native Docker. Device names still give most devices a type (Phone, Tablet, Watch, TV / Streaming, Speaker, Game Console, Camera, Computer) where MAC addresses, Bonjour and UPnP are hidden, as on Docker Desktop for Mac. |
+| All | The container sits behind Docker's NAT, so the scanner itself finds devices by ping and sees no MAC addresses, Bonjour or UPnP, and the per-hop path starts with the Docker bridge hop. A MAC address and its manufacturer still show for a device the router names by its MAC, and for every device the router knows when the optional [router device list](#router-device-list) is on, which also adds the WiFi band. On Docker Desktop (macOS/Windows) the path trace cannot show the real hops between your machine and the target (it showed only the bridge and the target), so the per-hop view needs Linux with native Docker. Device names still give most devices a type (Phone, Tablet, Watch, TV / Streaming, Speaker, Game Console, Camera, Computer) where MAC addresses, Bonjour and UPnP are hidden, as on Docker Desktop for Mac. |
 
 Scripts use LF line endings on every OS (`.gitattributes`).
 
@@ -147,8 +147,8 @@ The monitor pings your router as well as the internet, so it can tell whose side
 <p align="center"><img src="docs/screenshots/speed.png" width="1496" height="862" alt="Bufferbloat grade, latency at idle and under download and upload load, download and upload speed over time, and the data used by load tests."></p>
 <p align="center"><sub>Speed tests every 3 hours, and how much latency grows while the line is full.</sub></p>
 
-<p align="center"><img src="docs/screenshots/devices.png" width="1496" height="938" alt="Counts of devices responding now and known devices from the router's list, the last scan time and subnet, and tables of devices on the local network and their open ports and services. Example data."></p>
-<p align="center"><sub>Devices and open ports on your subnet. Example data.</sub></p>
+<p align="center"><img src="docs/screenshots/devices.png" width="1496" height="976" alt="Counts of devices responding now and known devices, the last scan time and subnet, a table of devices with their type, name, OS hint, manufacturer, MAC address, WiFi band, online state and round-trip time, and a table of open ports and services. Example data."></p>
+<p align="center"><sub>Devices and open ports on your subnet, typed by their names; MAC, manufacturer and band come from the optional router device list. Example data.</sub></p>
 
 <p align="center"><img src="docs/screenshots/settings.png" width="1496" height="1427" alt="The top of the settings page: the Services sidebar, Probe Targets and Probe Timing, each with a short explanation."></p>
 <p align="center"><sub>The settings page at <code>localhost:8080/settings</code> edits <code>.env</code> and restarts only what changed.</sub></p>
@@ -222,12 +222,47 @@ All optional, in `.env`. Changes apply on `docker compose up -d` or from the set
 | `ENRICH` | `true` | Label IPs with owner names (rDNS, then ipinfo.io for public IPs no built-in rule matched; see [Security and privacy](#security-and-privacy)). |
 | `TZ` | `UTC` | Local timezone for logs, alerts and the seasonal (hour-of-week) baseline; data is stored in UTC. |
 | `ALERTS_ENABLED` | `false` | WhatsApp alert on outage start and end, for `ALERT_TARGETS` (`internet` = all providers down). |
+| `ROUTER_URL` | blank | Optional [router device list](#router-device-list): the router's address, for example `https://192.168.1.1`. Off unless this and `ROUTER_PASSWORD` are set. Changing any `ROUTER_` setting restarts only the network scan. |
+| `ROUTER_TYPE` | `huawei_hilink` | Router type; Huawei HiLink is the only one so far. |
+| `ROUTER_USER` | `admin` | Router admin user. |
+| `ROUTER_PASSWORD` | blank | Router admin password, stored in plain text in `.env`. |
 | `WHATSAPP_PROVIDER` | `callmebot` | `callmebot` (`CALLMEBOT_PHONE`, `CALLMEBOT_APIKEY`) or `twilio` (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM`, `TWILIO_WHATSAPP_TO`). |
 
 Fine-tuning knobs with safe defaults (`PROBE_DEADLINE_SECONDS`, `STALL_THRESHOLD_SECONDS`,
 `WATCHDOG_INTERVAL_SECONDS`, `SEASONAL_*`, `LOADTEST_START_DELAY_SECONDS`, `LOADTEST_RETRY_SECONDS`,
 `LOADTEST_BASELINE_SAMPLES`, `PATH_MAX_HOPS`, `PATH_HOP_TIMEOUT_SECONDS`, `PATH_COUNT`, `LAN_PORTS`,
 `ALERT_HTTP_TIMEOUT_SECONDS`) are read where they are used in `app/`; their defaults are in the code.
+
+</details>
+
+<a id="router-device-list"></a>
+<details>
+<summary><b>Router device list</b> (optional, Huawei HiLink routers): MAC, manufacturer and WiFi band from the router</summary>
+<br>
+
+On Docker Desktop the scanner cannot see MAC addresses, so the devices table has no manufacturer and weaker names.
+A Huawei HiLink router keeps its own list of devices, and the scanner can read it.
+
+**Turn it on** in Settings → Router Device List: the router's address (for example `https://192.168.1.1`), the user
+(usually `admin`) and the admin password. It is off by default: nothing is read without an address and a password.
+
+**What it does.** Once per network scan, and at most every 5 minutes, the scanner logs in to the router's web API,
+reads its device lists and logs out. Those are the only requests it sends; any other address on the router is refused
+before it is sent, because some of the router's settings pages return the WiFi password. It never changes anything
+on the router.
+
+**What it adds:** the MAC address, the manufacturer (from the MAC; private addresses show "Randomized MAC"), the
+name the router knows, the WiFi band (the *Band* column) and the DHCP vendor class as an OS hint. Where the scanner
+has its own MAC, mDNS or DHCP name, that wins. *Online* is still the scanner's own probe: the router remembers
+sleeping and departed devices, so it never marks a device online and never adds one.
+
+| Safety | |
+|---|---|
+| Password | Stored in plain text in `.env` (the Settings page writes it) and never shown again; clear the box to remove it. Like every `.env` setting it is in the container's process environment, and in `docker inspect` once the container is recreated. |
+| Wrong password | After one refused login the scanner stops trying, also after a restart (it keeps a salted hash in `/data`, never the password), so the router cannot lock its admin account. The home page shows *Router device list: Login refused*. To try the same password again, clear it, save, then enter it again. A busy or already-logged-in answer only skips one try. |
+| No login on the Settings page | With a password stored, changing the router address, type or user needs the password typed again in the same save, so nobody can send it to another address. |
+| Certificate | The router's self-signed HTTPS certificate is not checked. |
+| Your own admin session | In testing, the scanner's login and logout did not sign out an admin session that was already open (a scripted session, not a browser tab). |
 
 </details>
 
@@ -292,7 +327,7 @@ A name that is really a MAC address is shown as a MAC with its vendor, or "Rando
   servers (if `LOADTEST_ENABLED=true`); `ipinfo.io` lookups (if `ENRICH=true`) of public IPs that no built-in rule
   recognised (private IPs and the well-known public resolvers are never sent); the WhatsApp provider (only if
   `ALERTS_ENABLED=true`). Grafana update checks and usage reporting are off.
-- **Your `.env` may hold alert keys**: it is git-ignored, never commit it.
+- **Your `.env` may hold alert keys and the router password**: it is git-ignored, never commit it.
 
 </details>
 
@@ -422,7 +457,7 @@ from a hosted runner is unreliable. DNS and HTTP probes still use the real inter
 Dockerfile, docker-compose.yml, .env.example
 app/
   monitor/     probe loop (monitor.py), gateway detection, outage log, speedtest, traceroute, seasonal baseline, alerts
-  lanscan/     nmap + mDNS + SSDP + DHCP local-network device scanner
+  lanscan/     nmap + mDNS + SSDP + DHCP local-network device scanner, optional router device list
   settings/    Flask home page and settings UI
   requirements.txt
 config/
