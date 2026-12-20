@@ -16,20 +16,6 @@ jobs:
       COMPOSE_FILE: docker-compose.yml:.github/ci/compose.yml
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: diagnostic - does ICMP to a public address work on this runner? (informational, never fails)
-        run: |
-          echo "runner: ${ImageOS:-?} ${ImageVersion:-?} | kernel $(uname -r) | $RUNNER_NAME"
-          docker pull -q busybox:1.37 >/dev/null || true
-          ok=0
-          for t in 1.1.1.1 8.8.8.8 9.9.9.9; do
-            h=NO; c=NO
-            ping -c 3 -W 2 $t >/dev/null 2>&1 && h=yes
-            docker run --rm busybox:1.37 ping -c 3 -W 2 $t >/dev/null 2>&1 && c=yes
-            echo "public ICMP to $t: runner host=$h, from a container=$c"
-            [ $c = yes ] && ok=1
-          done
-          [ $ok = 1 ] && echo "public ICMP: working" || echo "public ICMP: NOT working (the tests below do not use it)"
-          true
       - name: build and start (fresh install, load tests off, ping targets are containers on the compose network)
         run: |
           # .github/ci/compose.yml adds three containers that always answer ICMP (a runner's ICMP to the public internet is flaky)
@@ -67,7 +53,4 @@ jobs:
           docker compose logs --tail=200 | grep -av 'logger=\|GET /' || true
           for q in internet_ping_rtt_avg_ms internet_ping_packet_loss_ratio internet_path_hop_rtt_avg_ms; do
             echo "== $q"; curl -s --get localhost:9090/api/v1/query --data-urlencode "query=$q"; echo
-          done
-          for t in $(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$(docker compose ps -q ism)") 1.1.1.1; do
-            docker compose exec -T ism python3 -c "import sys; from icmplib import ping; h = ping(sys.argv[1], count=3, timeout=2, privileged=True); print('direct ping', sys.argv[1], 'alive' if h.is_alive else 'no reply', h.avg_rtt)" "$t"
           done

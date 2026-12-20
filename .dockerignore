@@ -1,0 +1,12 @@
+# The image needs only app/ and config/ (see the COPY lines in the Dockerfile).
+.git
+.github
+.env
+.env.*
+data
+measurements
+docs
+tests
+*.md
+**/__pycache__
+config/prometheus/rules_test.yml

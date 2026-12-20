@@ -1,7 +1,9 @@
 # Secrets / local config
 .env
+.env.*
+!.env.example
 
-# Local data and internal audit notes
+# Local data and notes
 data/
 docs/council/
 
@@ -10,12 +12,16 @@ __pycache__/
 *.pyc
 
 # Grafana panel tests (generated)
-tests/grafana/node_modules/
+node_modules/
 tests/grafana/out/
 
-# macOS / editor
+# OS / editor
 .DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
 .claude/
 
-# Audit measurements (contain household data)
+# Local measurements (contain household data)
 measurements/
