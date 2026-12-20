@@ -290,8 +290,9 @@ only from the machine running Docker. To reach them from another device, either:
 <summary><b>Grafana and the settings page</b>: view-only dashboard, which host names are accepted, hidden secrets</summary>
 <br>
 
-- **Grafana is view-only** (anonymous Viewer role; the login form is disabled). Dashboards are provisioned from
-  files, so nobody edits them in the UI.
+- **Grafana is view-only** (anonymous Viewer role). Signing in is switched off (no login form, no basic auth), so
+  not even the admin account can log in; its password is a new random value on every start. The dashboard and
+  data source are provisioned from files and cannot be edited in the UI.
 - **Settings page access.** Open it by IP address, `localhost`, a single-label name, or a `.local`, `.lan` or
   `.home.arpa` name; any other host name (for example a public domain pointing at it) is refused with HTTP 400.
   A saved alert key and phone number are never sent back to the page, which only says that a value is saved: leave the field empty to keep it, type to replace it, or use Remove to delete it.
