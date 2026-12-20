@@ -138,7 +138,7 @@ The monitor pings your router as well as the internet, so it can tell whose side
 <summary><b>Five more screenshots</b>: home page, latency, speed, devices, settings</summary>
 <br>
 
-<p align="center"><img src="docs/screenshots/home.png" width="1496" height="933" alt="The home page on port 8080: the current status, a setup check for the router, data and speed test, and buttons to open the dashboard and the settings."></p>
+<p align="center"><img src="docs/screenshots/home.png" width="1496" height="1087" alt="The home page on port 8080: the verdict Your internet is working, a two-part path for your network and your ISP, latency, packet loss and the last outage, a setup check for the router, data, speed test and router device list, and buttons to open the dashboard and the settings."></p>
 <p align="center"><sub>The home page on port 8080 says whether the setup is complete and where to go next.</sub></p>
 
 <p align="center"><img src="docs/screenshots/latency.png" width="1496" height="748" alt="Latency per target, jitter, DNS resolution time and HTTP response time over 24 hours; solid lines show the average and dashed lines the worst reading."></p>
@@ -150,7 +150,7 @@ The monitor pings your router as well as the internet, so it can tell whose side
 <p align="center"><img src="docs/screenshots/devices.png" width="1496" height="976" alt="Counts of devices responding now and known devices, the last scan time and subnet, a table of devices with their type, name, OS hint, manufacturer, MAC address, WiFi band, online state and round-trip time, and a table of open ports and services. Example data."></p>
 <p align="center"><sub>Devices and open ports on your subnet, typed by their names; MAC, manufacturer and band come from the optional router device list. Example data.</sub></p>
 
-<p align="center"><img src="docs/screenshots/settings.png" width="1496" height="1427" alt="The top of the settings page: the Services sidebar, Probe Targets and Probe Timing, each with a short explanation."></p>
+<p align="center"><img src="docs/screenshots/settings.png" width="1496" height="1427" alt="The top of the settings page: a list of sections on the left, and What to test with the router IP address, the scan range and the target lists, each with a short explanation, above a bar with Save only and Save and apply."></p>
 <p align="center"><sub>The settings page at <code>localhost:8080/settings</code> edits <code>.env</code> and restarts only what changed.</sub></p>
 
 </details>
@@ -258,8 +258,8 @@ sleeping and departed devices, so it never marks a device online and never adds 
 
 | Safety | |
 |---|---|
-| Password | Stored in plain text in `.env` (the Settings page writes it) and never shown again; clear the box to remove it. Like every `.env` setting it is in the container's process environment, and in `docker inspect` once the container is recreated. |
-| Wrong password | After one refused login the scanner stops trying, also after a restart (it keeps a salted hash in `/data`, never the password), so the router cannot lock its admin account. The home page shows *Router device list: Login refused*. To try the same password again, clear it, save, then enter it again. A busy or already-logged-in answer only skips one try. |
+| Password | Stored in plain text in `.env` (the Settings page writes it) and never shown again; use Remove, then save, to delete it. Like every `.env` setting it is in the container's process environment, and in `docker inspect` once the container is recreated. |
+| Wrong password | After one refused login the scanner stops trying, also after a restart (it keeps a salted hash in `/data`, never the password), so the router cannot lock its admin account. The home page shows *Router device list: Login refused*. To try the same password again, use Remove, save, then enter it again. A busy or already-logged-in answer only skips one try. |
 | No login on the Settings page | With a password stored, changing the router address, type or user needs the password typed again in the same save, so nobody can send it to another address. |
 | Certificate | The router's self-signed HTTPS certificate is not checked. |
 | Your own admin session | In testing, the scanner's login and logout did not sign out an admin session that was already open (a scripted session, not a browser tab). |
@@ -294,7 +294,7 @@ only from the machine running Docker. To reach them from another device, either:
   files, so nobody edits them in the UI.
 - **Settings page access.** Open it by IP address, `localhost`, a single-label name, or a `.local`, `.lan` or
   `.home.arpa` name; any other host name (for example a public domain pointing at it) is refused with HTTP 400.
-  A saved alert key and phone number show as hidden: leave the field alone to keep the value, clear it to remove it.
+  A saved alert key and phone number are never sent back to the page, which only says that a value is saved: leave the field empty to keep it, type to replace it, or use Remove to delete it.
 
 </details>
 

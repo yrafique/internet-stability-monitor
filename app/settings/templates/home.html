@@ -5,122 +5,74 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Internet Stability Monitor</title>
-<style>
-  /* Tokens from docs/assets/tokens.json (light / dark). */
-  :root {
-    --bg: #ffffff; --ink: #1f2328; --muted: #57606a;
-    --surface: #f6f6f7; --line: #d0d4d8;
-    --healthy: #1d7a33; --degraded: #955f00; --outage: #c8202f; --local: #1f62c9; --isp: #8a3fc0;
-    --on-accent: #ffffff;
-    --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0d1117; --ink: #e6edf3; --muted: #9ea7b3;
-      --surface: #151b23; --line: #30363d;
-      --healthy: #73bf69; --degraded: #ff9830; --outage: #f2495c; --local: #5794f2; --isp: #b877d9;
-      --on-accent: #0d1117;
-    }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font); }
-  main { max-width: 44rem; margin: 0 auto; padding: 32px 16px 48px; display: flex; flex-direction: column; gap: 24px; }
-  main > header { order: -3; } .actions { order: -2; }
-  body[data-setup="attention"] #setup { order: -1; }
-  h1 { font-size: 1.5rem; line-height: 1.25; margin: 0; }
-  h2 { font-size: .8125rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
-  .sub { margin: 4px 0 0; color: var(--muted); }
-
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
-  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px;
-         border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--bg);
-         font: inherit; font-weight: 600; text-decoration: none; }
-  .btn:hover { border-color: var(--muted); }
-  .btn.primary { background: var(--local); border-color: var(--local); color: var(--on-accent); }
-  .btn.primary:hover { filter: brightness(1.08); }
-  a:focus-visible { outline: 3px solid var(--local); outline-offset: 2px; }
-  .btn.primary:focus-visible { outline-color: var(--ink); }
-
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
-  .state { display: flex; align-items: center; gap: 12px; font-size: 1.375rem; font-weight: 700; line-height: 1.25; }
-  .icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
-          border-radius: 50%; border: 2px solid currentColor; font-size: 1rem; font-weight: 700; line-height: 1; }
-  .ok { color: var(--healthy); } .attention { color: var(--degraded); }
-  .local { color: var(--local); } .isp { color: var(--isp); } .unknown, .wait { color: var(--muted); }
-  .state span:last-child, .row b { color: var(--ink); }
-  .state small { display: block; font-size: .9375rem; font-weight: 400; color: var(--muted); }
-
-  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 16px; margin: 20px 0 0; }
-  dt { font-size: .875rem; color: var(--muted); }
-  dd { margin: 0; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-
-  ul { list-style: none; margin: 0; padding: 0; }
-  .row { display: flex; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
-  .row[hidden] { display: none; }
-  .row:first-child { border-top: 0; padding-top: 0; } .row:last-child { padding-bottom: 0; }
-  .row .icon { width: 24px; height: 24px; font-size: .875rem; margin-top: 1px; }
-  .row b { display: block; }
-  .row .tag { font-size: .875rem; font-weight: 600; }
-  .row p { margin: 2px 0 0; color: var(--muted); font-size: .9375rem; }
-  .row .why { color: var(--ink); }
-  #updated { margin: 0; font-size: .875rem; color: var(--muted); }
-  @media (max-width: 380px) { main { padding-top: 24px; } .btn { flex: 1 1 100%; } .card { padding: 16px; } }
-</style>
+<link rel="stylesheet" href="{{ url_for('static', filename='ui.css') }}">
 </head>
-<body>
-<main>
-  <header>
-    <h1>Internet Stability Monitor</h1>
-    <p class="sub">Is it set up, is your internet OK, and where to look next.</p>
+<body class="home">
+<main class="wrap">
+  <header class="top">
+    <span class="brand">Internet Stability Monitor</span>
+    <nav class="actions" aria-label="Go to">
+      <a class="btn" id="btn-dash" href="http://localhost:3000/d/internet-stability-monitor">Open dashboard</a>
+      <a class="btn" id="btn-set" href="/settings">Settings</a>
+    </nav>
   </header>
+  <noscript><p class="card">JavaScript is off, so this page cannot show live status. The dashboard is on port 3000 of this machine at <code>/d/internet-stability-monitor</code>.</p></noscript>
 
-  <div class="actions" id="actions">
-    <a class="btn" id="btn-dash" href="http://localhost:3000/d/internet-stability-monitor">Open dashboard</a>
-    <a class="btn primary" id="btn-set" href="/settings">Settings</a>
-  </div>
-  <noscript><p>JavaScript is off: the dashboard is on port 3000 of this machine, <code>/d/internet-stability-monitor</code>.</p></noscript>
-
-  <section class="card" id="status" aria-labelledby="h-status">
-    <h2 id="h-status">Right now</h2>
-    <div class="state unknown" id="state" role="status"><span class="icon" aria-hidden="true">…</span><span>Checking…</span></div>
-    <dl>
-      <div><dt>Latency to the internet</dt><dd id="latency">no data yet</dd></div>
-      <div><dt>Packet loss, last 10 min</dt><dd id="loss">no data yet</dd></div>
-      <div><dt>Last outage</dt><dd id="outage">no data yet</dd></div>
+  <section id="status" aria-labelledby="verdict">
+    <div aria-live="polite">
+      <h1 class="verdict"><span class="glyph unknown" id="verdict-glyph" aria-hidden="true">?</span><span id="verdict">Checking…</span></h1>
+      <p class="lede muted" id="verdict-why">Asking the monitor for its latest measurements.</p>
+    </div>
+    <!-- The signature: your side (blue) and the ISP side (violet); a fault breaks its half of the line. -->
+    <ol class="path" aria-label="Where the problem is">
+      <li class="seg local" id="seg-local">
+        <span class="who">Your network</span><span class="what muted">WiFi, cables, router</span>
+        <span class="state unknown"><span class="glyph" aria-hidden="true">?</span><span>Unknown</span></span>
+      </li>
+      <li class="seg isp" id="seg-isp">
+        <span class="who">Your ISP</span><span class="what muted">Their line and the internet</span>
+        <span class="state unknown"><span class="glyph" aria-hidden="true">?</span><span>Unknown</span></span>
+      </li>
+    </ol>
+    <dl class="metrics">
+      <div><dt>Latency to the internet</dt><dd class="num" id="latency">–</dd></div>
+      <div><dt>Packet loss, last 10 min</dt><dd class="num" id="loss">–</dd></div>
+      <div><dt>Last outage</dt><dd class="num" id="outage">–</dd></div>
     </dl>
   </section>
 
   <section class="card" id="setup" aria-labelledby="h-setup">
     <h2 id="h-setup">Setup</h2>
-    <ul>
-      <li class="row unknown" id="row-router"><span class="icon" aria-hidden="true">…</span><div><b>Router</b><span class="tag">Checking…</span></div></li>
-      <li class="row unknown" id="row-data"><span class="icon" aria-hidden="true">…</span><div><b>Data</b><span class="tag">Checking…</span></div></li>
-      <li class="row unknown" id="row-speedtest"><span class="icon" aria-hidden="true">…</span><div><b>Speed test</b><span class="tag">Checking…</span></div></li>
-      <li class="row unknown" id="row-routerlist" hidden><span class="icon" aria-hidden="true">…</span><div><b>Router device list</b></div></li>
+    <ul class="rows">
+      <li class="row unknown" id="row-router"><span class="icon glyph" aria-hidden="true">?</span><div><b>Router</b><span class="tag">Checking…</span></div></li>
+      <li class="row unknown" id="row-data"><span class="icon glyph" aria-hidden="true">?</span><div><b>Data</b><span class="tag">Checking…</span></div></li>
+      <li class="row unknown" id="row-speedtest"><span class="icon glyph" aria-hidden="true">?</span><div><b>Speed test</b><span class="tag">Checking…</span></div></li>
+      <li class="row unknown" id="row-routerlist" hidden><span class="icon glyph" aria-hidden="true">?</span><div><b>Router device list</b></div></li>
     </ul>
   </section>
 
-  <p id="updated" aria-live="polite">Not updated yet.</p>
+  <p id="updated" class="small muted" aria-live="polite">Not updated yet.</p>
 </main>
 
 <script>
 (function () {
   var REFRESH_MS = 20000;
-  var GLYPH = { ok: '✓', attention: '!', local: '!', isp: '!', unknown: '?', wait: '…' };
+  var GLYPH = { ok: '✓', attention: '!', bad: '!', degraded: '!', unknown: '?', wait: '…' };
   var TAG = { ok: 'OK', attention: 'Needs attention', unknown: 'Unknown', wait: 'Starting' };
+  // verdict -> [glyph class, headline, explanation, your-network state, ISP state]
   var STATE = {
-    up: ['ok', 'Internet is up', 'Your connection is answering normally.'],
-    local: ['local', 'Local network trouble', 'The problem is on your side: WiFi, cable or the router.'],
-    isp: ['isp', 'ISP trouble', 'Your router answers, but the internet does not.'],
-    unknown: ['unknown', 'No data yet', 'The monitor has not reported a verdict.']
+    up: ['ok', 'Your internet is working', 'Your network and your ISP are both answering normally.', 'ok', 'ok'],
+    local: ['fault', 'The problem is on your side', 'Your WiFi, a cable or the router is not answering properly. The ISP side cannot be checked from here until it does.', 'fault', 'unknown'],
+    isp: ['fault', 'The problem is at your ISP', 'Your router answers, but the internet beyond it does not.', 'ok', 'fault'],
+    unknown: ['unknown', 'No verdict yet', 'The monitor has not reported a verdict.', 'unknown', 'unknown']
   };
   var $ = function (id) { return document.getElementById(id); };
 
   // Built from the current host so it works as localhost, an IP or a .local name.
-  var dash = location.protocol + '//' + location.hostname + ':3000/d/internet-stability-monitor';
-  $('btn-dash').href = dash;
+  $('btn-dash').href = location.protocol + '//' + location.hostname + ':3000/d/internet-stability-monitor';
 
   function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
+  function setClass(el, c) { if (el.className !== c) el.className = c; }
 
   function ago(sec) {
     if (sec < 90) return 'just now';
@@ -133,39 +85,54 @@
 
   function row(id, label, d) {
     var el = $(id), c = d.state, inner = el.lastElementChild;
-    el.className = 'row ' + c;
-    el.firstElementChild.textContent = GLYPH[c];
+    setClass(el, 'row ' + c);
+    setText(el.firstElementChild, GLYPH[c]);
     var b = document.createElement('b');
     b.textContent = label;
     var tag = document.createElement('span');
     tag.className = 'tag ' + c;
     tag.textContent = TAG[c] + ': ' + d.text;
-    inner.replaceChildren(b, tag);
+    var parts = [b, tag];
     if (d.why) {
       var p = document.createElement('p');
       p.textContent = d.why;
       if (c === 'attention') p.className = 'why';
-      inner.appendChild(p);
+      parts.push(p);
     }
+    if (inner.textContent !== parts.map(function (n) { return n.textContent; }).join('')) inner.replaceChildren.apply(inner, parts);
+  }
+
+  function seg(id, state, severity) {  // one half of the path: a glyph and a word, coloured by health
+    var el = $(id), s = el.querySelector('.state');
+    var word = state === 'ok' ? 'OK' : state === 'fault' ? (severity === 'bad' ? 'Outage' : 'Problem') : 'Unknown';
+    var c = state === 'fault' ? severity : state;
+    setClass(el, 'seg ' + id.slice(4) + (state === 'fault' ? ' broken' : ''));
+    setClass(s, 'state ' + c);
+    setText(s.firstElementChild, GLYPH[c]);
+    setText(s.lastElementChild, word);
   }
 
   function render(d) {
     var s = d.status, st = STATE[s.state] || STATE.unknown;
-    var box = $('state');
-    box.className = 'state ' + st[0];
-    box.firstElementChild.textContent = GLYPH[st[0]];
-    box.lastElementChild.replaceChildren(document.createTextNode(st[1]));
-    var small = document.createElement('small');
-    small.textContent = st[2];
-    box.lastElementChild.appendChild(small);
+    var severity = s.outage_active ? 'bad' : 'degraded';  // a fault with an open outage is an outage, else degraded
+    var head = st[1], why = st[2];
+    if (s.state === 'unknown' && d.setup.data.state !== 'ok') { var wait = d.setup.data.state === 'wait'; head = wait ? 'Starting up' : 'No live data'; why = wait ? d.setup.data.why : d.setup.data.text + (d.setup.data.why ? ' ' + d.setup.data.why : ''); }
+    var g = st[0] === 'fault' ? severity : st[0];
+    setClass($('verdict-glyph'), 'glyph ' + g);
+    setText($('verdict-glyph'), GLYPH[g]);
+    setText($('verdict'), head);
+    setText($('verdict-why'), why);
+    seg('seg-local', st[3], severity);
+    seg('seg-isp', st[4], severity);
 
     var live = s.state !== 'unknown';
-    setText($('latency'), live && s.latency_ms !== null ? Math.round(s.latency_ms) + ' ms' : 'no data yet');
-    setText($('loss'), live && s.loss_ratio !== null ? (s.loss_ratio * 100).toFixed(s.loss_ratio && s.loss_ratio < 0.1 ? 1 : 0) + ' %' : 'no data yet');
-    setText($('outage'), s.outage_active === true ? 'in progress now'
-      : s.outage_active === null ? 'no data yet'
+    setText($('latency'), live && s.latency_ms !== null ? Math.round(s.latency_ms) + ' ms' : 'No data yet');
+    setText($('loss'), live && s.loss_ratio !== null ? (s.loss_ratio * 100).toFixed(s.loss_ratio && s.loss_ratio < 0.1 ? 1 : 0) + ' %' : 'No data yet');
+    setText($('outage'), s.outage_active === true ? 'Happening now'
+      : s.outage_active === null ? 'No data yet'
       : s.seconds_since_outage !== null ? ago(s.seconds_since_outage)
-      : 'none in 7 days');
+      : 'None in 7 days');
+    setClass($('outage'), 'num' + (s.outage_active === true ? ' bad' : ''));
 
     row('row-router', 'Router', d.setup.router);
     row('row-data', 'Data', d.setup.data);
@@ -173,24 +140,33 @@
     $('row-routerlist').hidden = !d.setup.router_list;  // shown only when the optional reader is configured
     if (d.setup.router_list) row('row-routerlist', 'Router device list', d.setup.router_list);
 
-    var primary = d.primary === 'settings' ? $('btn-set') : $('btn-dash');
-    var other = primary === $('btn-set') ? $('btn-dash') : $('btn-set');
-    primary.className = 'btn primary';
-    other.className = 'btn';
-    $('actions').prepend(primary);
-    document.body.dataset.setup = d.primary === 'settings' ? 'attention' : 'ok';
+    // Restyle only: moving the links in the DOM would drop keyboard focus on every refresh.
+    var toSettings = d.primary === 'settings';
+    setClass($('btn-set'), toSettings ? 'btn primary' : 'btn');
+    setClass($('btn-dash'), toSettings ? 'btn' : 'btn primary');
+    document.body.dataset.setup = toSettings ? 'attention' : 'ok';
   }
 
   function stamp(msg) { setText($('updated'), msg); }
-  function clock() { return new Date().toLocaleTimeString(); }
+  function clock() { return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
 
+  var last = '';
   function refresh() {
     var ctl = new AbortController();
     var t = setTimeout(function () { ctl.abort(); }, 8000);
     fetch('/api/status', { signal: ctl.signal, cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (d) { render(d); stamp('Updated ' + clock() + ' · refreshes every ' + REFRESH_MS / 1000 + ' s'); })
-      .catch(function () { stamp('Could not refresh at ' + clock() + '. Showing the last result; retrying.'); })
+      .then(function (d) { render(d); last = $('verdict').textContent + ' (' + clock() + ')'; stamp('Updated ' + clock() + '. Refreshes every ' + REFRESH_MS / 1000 + ' seconds.'); })
+      .catch(function () {  // never leave an old verdict looking current
+        setClass($('verdict-glyph'), 'glyph unknown'); setText($('verdict-glyph'), '?');
+        setText($('verdict'), 'Can’t reach the monitor');
+        setText($('verdict-why'), 'This page is not getting answers from the monitor container.' + (last ? ' Last result: ' + last + '.' : ''));
+        seg('seg-local', 'unknown'); seg('seg-isp', 'unknown');
+        ['latency', 'loss', 'outage'].forEach(function (id) { setText($(id), 'No data'); });
+        setClass($('outage'), 'num');
+        row('row-data', 'Data', { state: 'unknown', text: 'Not known while the monitor does not answer.' });
+        stamp('Could not refresh at ' + clock() + '. Retrying every ' + REFRESH_MS / 1000 + ' seconds.');
+      })
       .finally(function () { clearTimeout(t); });
   }
 

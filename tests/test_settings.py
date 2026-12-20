@@ -122,7 +122,8 @@ class SecretTest(Base):
         page = self.c.get("/settings", base_url=f"http://{HOST}").get_data(as_text=True)
         self.assertNotIn("sekret123", page)
         self.assertNotIn("15551230000", page)
-        self.assertIn(sapp.MASK, page)
+        self.assertNotIn(sapp.MASK, page)  # write-only: not even a mask that could be sent back
+        self.assertIn("A value is saved.", page)
         home = self.c.get("/", base_url=f"http://{HOST}").get_data(as_text=True)
         self.assertNotIn(sapp.TOKEN, home)  # the homepage has no POSTs, so no token
         self.assertNotIn(sapp.MASK, home)
@@ -289,6 +290,29 @@ class HomeTest(Base):
         for needle in ("sekret123", "15551230000", sapp.MASK, "aa:bb:cc", "Alices-iPhone", "192.168.1.1"):
             self.assertNotIn(needle, body)
 
+    def test_format_errors_say_how_to_fix(self):
+        r = self.save({"CALLMEBOT_PHONE": "+1555"})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("6 to 15 digits", r.json["errors"][0])
+        self.assertNotIn("invalid format", " ".join(self.save({"SPEEDTEST_SERVER_ID": "abc"}).json["errors"]))
+
+    def test_pages_work_offline_with_their_stylesheet(self):
+        css = self.c.get("/static/ui.css", **self.GET)
+        self.assertEqual(css.status_code, 200)
+        self.assertIn("--healthy", css.get_data(as_text=True))
+        for url in ("/", "/settings"):
+            r = self.c.get(url, **self.GET)
+            self.assertIn("style-src 'self'", r.headers["Content-Security-Policy"])
+            page = r.get_data(as_text=True)
+            self.assertIn('href="/static/ui.css"', page)
+            self.assertNotIn("<link rel=\"preconnect", page)
+            self.assertNotRegex(page, r'(src|href)="(https?:)?//(?!localhost:3000/)')  # no CDN or web font: works offline
+
+    def test_options_show_names_but_store_values(self):
+        page = self.c.get("/settings", **self.GET).get_data(as_text=True)
+        self.assertRegex(page, r'<option value="callmebot"[^>]*>CallMeBot</option>')
+        self.assertRegex(page, r'<option value="huawei_hilink"[^>]*>Huawei HiLink</option>')
+
     def test_foreign_host_refused(self):
         for url in ("/", "/api/status", "/settings"):
             self.assertEqual(self.c.get(url, base_url="http://attacker.example:8080").status_code, 400, url)
@@ -313,7 +337,8 @@ class RouterListTest(Base):
         self.store()
         page = self.c.get("/settings", **self.GET).get_data(as_text=True)
         self.assertNotIn(self.PW, page)
-        self.assertIn('data-key="ROUTER_PASSWORD" data-type="text" value="********"', page)  # shown only as set
+        self.assertRegex(page, r'<input[^>]*data-key="ROUTER_PASSWORD"[^>]*value=""')  # write-only: an empty box ...
+        self.assertIn('id="s-ROUTER_PASSWORD"', page)  # ... and whether one is saved
         r = self.save({"ROUTER_PASSWORD": self.PW + "-new"})
         self.assertEqual(r.json["saved"], ["ROUTER_PASSWORD"])
         self.assertNotIn(self.PW, r.get_data(as_text=True))

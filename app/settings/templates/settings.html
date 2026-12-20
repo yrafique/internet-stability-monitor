@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="csrf-token" content="{{ token }}">
+<title>Settings · Internet Stability Monitor</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='ui.css') }}">
+</head>
+<body class="settings">
+{% set names = {"monitor": "Monitor", "lanscan": "Network scanner", "prometheus": "Prometheus (stores measurements)",
+                "grafana": "Grafana (dashboard)", "settings": "Settings page"} %}
+<div class="wrap">
+  <header class="top">
+    <a class="btn quiet back" href="/"><span aria-hidden="true">‹</span> Home</a>
+  </header>
+  <div class="intro">
+    <h1>Settings</h1>
+    <p class="lede muted">Saved to the <code>.env</code> file. <b>Save and apply</b> also restarts the services a change needs, which pauses measurements for a few seconds.</p>
+  </div>
+  <div class="layout">
+    <nav class="toc" aria-label="Sections">
+      <ul>
+        {% for sec in schema %}<li><a href="#sec-{{ sec.id }}">{{ sec.title }}</a></li>{% endfor %}
+        <li><a href="#sec-services">Services</a></li>
+      </ul>
+    </nav>
+
+    <main>
+      <form id="form" novalidate autocomplete="off">
+      {% for sec in schema %}
+      <section class="group" id="sec-{{ sec.id }}" aria-labelledby="h-{{ sec.id }}">
+        <h2 id="h-{{ sec.id }}">{{ sec.title }}</h2>
+        {% if sec.about %}<p class="about muted">{{ sec.about }}</p>{% endif %}
+        <div class="card list">
+          {% for s in sec.settings %}
+          {% set val = env.get(s.key, '') %}
+          {% set desc = ('h-' ~ s.key ~ ' ' if s.hint is defined else '') ~ 'e-' ~ s.key %}
+          <div class="field{% if s.type == 'toggle' %} inline{% endif %}" data-field="{{ s.key }}">
+            <div class="lab">
+              <label for="f-{{ s.key }}">{{ s.label }}</label><span class="edited" hidden>Edited</span>
+              {% if s.hint is defined %}<p class="hint" id="h-{{ s.key }}">{{ s.hint }}</p>{% endif %}
+            </div>
+            <div class="ctl">
+              {% if s.type == 'toggle' %}
+              {% set on = val.lower() in ('true', '1', 'yes', 'on') %}
+              <label class="switch">
+                <input type="checkbox" role="switch" id="f-{{ s.key }}" data-key="{{ s.key }}" data-type="toggle" aria-describedby="{{ desc }}" {% if on %}checked{% endif %}>
+                <span class="track" aria-hidden="true"></span><span class="word" aria-hidden="true">{{ 'On' if on else 'Off' }}</span>
+              </label>
+              {% elif s.type == 'tags' %}
+              <textarea id="f-{{ s.key }}" data-key="{{ s.key }}" data-type="tags" rows="2" spellcheck="false" autocapitalize="off"
+                        aria-describedby="{{ desc }}">{{ val.replace(',', ', ') }}</textarea>
+              {% elif s.type == 'number' %}
+              <span class="unit-wrap">
+                <input type="number" id="f-{{ s.key }}" data-key="{{ s.key }}" data-type="number" value="{{ val }}" class="num"
+                       min="{{ s.min }}" max="{{ s.max }}" step="{{ s.step or 1 }}" inputmode="{{ 'decimal' if s.step else 'numeric' }}"
+                       aria-describedby="{{ ('u-' ~ s.key ~ ' ' if s.unit else '') ~ desc }}">
+                {% if s.unit %}<span class="unit" id="u-{{ s.key }}">{{ s.unit }}</span>{% endif %}
+              </span>
+              {% elif s.type == 'select' %}
+              <span class="select"><select id="f-{{ s.key }}" data-key="{{ s.key }}" data-type="select" aria-describedby="{{ desc }}">
+                {% for opt in s.options %}<option value="{{ opt }}" {% if val == opt %}selected{% endif %}>{{ s.names[opt] if s.names is defined and opt in s.names else opt }}</option>{% endfor %}
+              </select></span>
+              {% elif s.type == 'password' %}
+              {# Write-only: the stored value never reaches the page; only whether one is set. #}
+              <input type="password" id="f-{{ s.key }}" data-key="{{ s.key }}" data-type="secret" value="" autocomplete="new-password"
+                     placeholder="{{ 'Saved. Type to replace it' if val else 'Not set' }}" aria-describedby="s-{{ s.key }} {{ desc }}">
+              <span class="secret-state small" id="s-{{ s.key }}">
+                <span class="muted">{{ 'A value is saved.' if val else 'Nothing saved.' }}</span>
+                <button type="button" class="link" data-clear="{{ s.key }}" {% if not val %}hidden{% endif %}>Remove</button>
+              </span>
+              {% else %}
+              <input type="text" id="f-{{ s.key }}" data-key="{{ s.key }}" data-type="{{ s.type }}" value="{{ val }}" spellcheck="false" autocapitalize="off"
+                     {% if s.type in ('ip', 'cidr') %}inputmode="decimal" placeholder="{{ 'e.g. 192.168.1.1' if s.type == 'ip' else 'e.g. 192.168.1.0/24' }}"{% elif s.type == 'router_url' %}inputmode="url" placeholder="e.g. https://192.168.1.1"{% elif s.type == 'tz' %}list="tz-list"{% elif s.pattern is defined and s.pattern.startswith('\\d') %}inputmode="numeric"{% endif %}
+                     aria-describedby="{{ desc }}">
+              {% endif %}
+              <p class="err" id="e-{{ s.key }}" hidden></p>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endfor %}
+      </form>
+
+      <section class="group" id="sec-services" aria-labelledby="h-services">
+        <h2 id="h-services">Services</h2>
+        <p class="about muted">The programs inside the container, as of when this page loaded.</p>
+        <ul class="card list services">
+          {% for name, state in status.items() %}
+          <li class="svc" data-svc="{{ name }}"><span>{{ names.get(name, name) }}</span>
+            <span class="state {{ 'ok' if state == 'running' else ('wait' if state == 'starting' else 'bad') }}"><span class="glyph" aria-hidden="true">{{ '✓' if state == 'running' else ('…' if state == 'starting' else '!') }}</span><span class="word">{{ state.capitalize() }}</span></span></li>
+          {% else %}
+          <li class="svc"><span class="muted">Service status is not available.</span></li>
+          {% endfor %}
+        </ul>
+        <div class="restart">
+          <p class="small muted">Restarts the monitor, network scanner, Prometheus and Grafana. Measurements stop for up to a minute. Unsaved changes on this page are kept.</p>
+          <button type="button" class="btn" id="restart-all">Restart all services…</button>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<datalist id="tz-list"></datalist>
+
+<div class="savebar" role="region" aria-label="Save changes">
+  <div class="savebar-in">
+    <p id="save-status" role="status">No unsaved changes.</p>
+    <div class="save-actions">
+      <button type="button" class="btn" id="save">Save only</button>
+      <button type="button" class="btn primary" id="apply">Save and apply</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var fields = [].slice.call(document.querySelectorAll('[data-key]'));
+  var clearing = {};  // secret keys marked for removal
+
+  function value(el) {
+    if (el.dataset.type === 'toggle') return el.checked ? 'true' : 'false';
+    if (el.dataset.type === 'tags') return el.value.split(/[\s,]+/).filter(Boolean).join(',');  // commas, spaces or new lines all separate
+    if (el.dataset.type === 'secret') return clearing[el.dataset.key] ? '' : el.value;
+    return el.value.trim();
+  }
+  var initial = {};
+  fields.forEach(function (el) { initial[el.dataset.key] = value(el); });
+  function changed() {  // only edited settings are sent: an untouched field never writes into .env
+    var out = {};
+    fields.forEach(function (el) {
+      var k = el.dataset.key, v = value(el);
+      if (el.dataset.type === 'secret' ? (el.value !== '' || clearing[k]) : v !== initial[k]) out[k] = v;
+    });
+    return out;
+  }
+  function labelOf(k) { return document.querySelector('label[for="f-' + k + '"]').textContent; }
+
+  // Inline validation, as people type; the server checks everything again on save.
+  var IP = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+  function check(el) {
+    var v = el.value.trim(), t = el.dataset.type;
+    if (t === 'number') {
+      if (v === '' || !el.checkValidity()) return 'Enter a number from ' + el.min + ' to ' + el.max + (el.step !== '1' ? ' in steps of ' + el.step : ', whole numbers only') + '.';
+    } else if (t === 'ip' && v && !IP.test(v)) return 'Enter an address like 192.168.1.1, or leave it blank.';
+    else if (t === 'cidr' && v && !(v.indexOf('/') > 0 && IP.test(v.split('/')[0]) && /^\d+$/.test(v.split('/')[1]))) return 'Enter a range like 192.168.1.0/24, or leave it blank.';
+    else if (t === 'tags' && value(el).split(',').length > 20) return 'Use 20 entries at most.';
+    return '';
+  }
+  function showError(k, msg) {
+    var el = $('f-' + k), e = $('e-' + k);
+    e.textContent = msg; e.hidden = !msg;
+    if (msg) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+    el.closest('.field').classList.toggle('invalid', !!msg);
+  }
+
+  var status = $('save-status');
+  function say(msg, cls) { if (status.textContent !== msg) status.textContent = msg; status.className = cls || ''; }
+  function dirty() {
+    var c = Object.keys(changed());
+    fields.forEach(function (el) { el.closest('.field').querySelector('.edited').hidden = c.indexOf(el.dataset.key) < 0; });
+    var names = c.slice(0, 3).map(labelOf).join(', ') + (c.length > 3 ? ' and ' + (c.length - 3) + ' more' : '');  // keeps the fixed bar short
+    if (!busy) say(c.length ? c.length + (c.length === 1 ? ' unsaved change: ' : ' unsaved changes: ') + names + '.' : 'No unsaved changes.', c.length ? 'pending' : '');
+    return c.length;
+  }
+  fields.forEach(function (el) {
+    el.addEventListener('input', function () {
+      if (el.dataset.type === 'toggle') el.parentNode.querySelector('.word').textContent = el.checked ? 'On' : 'Off';
+      if (el.getAttribute('aria-invalid')) showError(el.dataset.key, check(el));
+      dirty();
+    });
+    el.addEventListener('change', function () { showError(el.dataset.key, check(el)); dirty(); });
+  });
+  [].forEach.call(document.querySelectorAll('[data-clear]'), function (b) {
+    b.addEventListener('click', function () {
+      var k = b.dataset.clear, on = !clearing[k];
+      clearing[k] = on; $('f-' + k).value = ''; $('f-' + k).disabled = on;
+      b.textContent = on ? 'Undo' : 'Remove';
+      b.previousElementSibling.textContent = on ? 'Will be removed when you save.' : 'A value is saved.';
+      dirty();
+    });
+  });
+  window.addEventListener('beforeunload', function (e) { if (Object.keys(changed()).length) { e.preventDefault(); e.returnValue = ''; } });
+
+  var busy = false;
+  function setBusy(on, btn) {
+    busy = on;
+    ['save', 'apply', 'restart-all'].forEach(function (id) { $(id).disabled = on; });
+    if (btn) btn.setAttribute('aria-busy', on ? 'true' : 'false');
+  }
+  function post(url, payload) {
+    return fetch(url, {
+      method: 'POST', body: JSON.stringify(payload),
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content }
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d || {} }; }); });
+  }
+  var SVC = { monitor: 'monitor', lanscan: 'network scanner', prometheus: 'Prometheus', grafana: 'Grafana' };
+  function restartSummary(res) {  // {"monitor": "restarted" | "error: ..."} -> sentence; updates the service list
+    var ok = [], bad = [];
+    Object.keys(res || {}).forEach(function (k) {
+      var li = document.querySelector('[data-svc="' + k + '"] .state');
+      var good = res[k] === 'restarted';
+      (good ? ok : bad).push(good ? SVC[k] || k : (SVC[k] || k) + ' (' + res[k].replace(/^error:\s*/, '') + ')');
+      if (li) { li.className = 'state ' + (good ? 'ok' : 'bad'); li.firstElementChild.textContent = good ? '✓' : '!'; li.lastElementChild.textContent = good ? 'Running' : 'Restart failed'; }
+    });
+    return (ok.length ? ' Restarted: ' + ok.join(', ') + '.' : '') + (bad.length ? ' Did not restart: ' + bad.join(', ') + '. Check the container logs, then use Restart all services.' : '');
+  }
+  var UNREACHABLE = 'the settings service did not answer. Check that the container is running, then try again.';
+
+  function save(apply) {
+    if (busy) return;
+    var c = changed(), keys = Object.keys(c);
+    var bad = fields.filter(function (el) { var m = check(el); showError(el.dataset.key, m); return m && keys.indexOf(el.dataset.key) >= 0; });
+    if (bad.length) { say('Not saved. Fix the highlighted ' + (bad.length === 1 ? 'setting' : bad.length + ' settings') + ' first.', 'err'); bad[0].focus(); return; }
+    if (!keys.length) { say('Nothing to save: no setting has changed.', ''); return; }
+    var btn = $(apply ? 'apply' : 'save');
+    setBusy(true, btn);
+    say(apply ? 'Saving and restarting what the change needs…' : 'Saving…', 'pending');
+    post('/api/save', { settings: c, restart: apply }).then(function (r) {
+      setBusy(false, btn);
+      if (!r.ok) {
+        var general = [];
+        (r.data.errors || ['Save failed (HTTP error).']).forEach(function (m) {
+          var f = fields.filter(function (el) { return m.indexOf(labelOf(el.dataset.key) + ': ') === 0; })[0];
+          if (f) showError(f.dataset.key, m.slice(labelOf(f.dataset.key).length + 2).replace(/^./, function (x) { return x.toUpperCase(); }) + '.');
+          else general.push(m);
+        });
+        var first = document.querySelector('.field.invalid [data-key]');
+        say('Not saved. ' + (general.length ? general.join(' ') : 'Fix the highlighted setting' + (document.querySelectorAll('.field.invalid').length > 1 ? 's' : '') + ' and save again.'), 'err');
+        if (first) first.focus();
+        return;
+      }
+      var saved = r.data.saved;
+      if (!Array.isArray(saved)) { say('Save not confirmed: the settings service gave an unexpected answer. Reload the page to see what is saved.', 'err'); return; }
+      keys.forEach(function (k) {  // record what was sent; anything typed while saving stays an unsaved change
+        var el = $('f-' + k);
+        if (el.dataset.type === 'secret') {
+          var b = document.querySelector('[data-clear="' + k + '"]');
+          if (saved.indexOf(k) >= 0) {  // the server ignores an unchanged value, so only a written key changes the state
+            var set = c[k].trim() !== '';
+            el.placeholder = set ? 'Saved. Type to replace it' : 'Not set';
+            $('s-' + k).firstElementChild.textContent = set ? 'A value is saved.' : 'Nothing saved.';
+            b.hidden = !set;
+          }
+          if (el.value === c[k]) el.value = '';
+          el.disabled = false; clearing[k] = false; b.textContent = 'Remove';
+          if (!b.hidden) $('s-' + k).firstElementChild.textContent = 'A value is saved.';
+        } else initial[k] = c[k];
+      });
+      dirty();
+      var n = saved.length, rs = apply ? restartSummary(r.data.restarted) : '', failed = /Did not/.test(rs);
+      say((failed ? '' : '✓ ') + 'Saved ' + n + (n === 1 ? ' change.' : ' changes.') + (apply ? rs || ' Nothing needed a restart.' : ' It takes effect after a restart: use Restart all services below, or Save and apply next time.'), failed ? 'err' : 'ok');
+    }, function () { setBusy(false, btn); say('Not saved: ' + UNREACHABLE, 'err'); });
+  }
+  $('save').addEventListener('click', function () { save(false); });
+  $('apply').addEventListener('click', function () { save(true); });
+
+  $('restart-all').addEventListener('click', function () {
+    if (busy || !confirm('Restart all services?\n\nThe monitor, network scanner, Prometheus and Grafana restart. Measurements stop for up to a minute.')) return;
+    var btn = $('restart-all');
+    setBusy(true, btn);
+    say('Restarting services. This can take up to a minute…', 'pending');
+    post('/api/restart', { containers: ['monitor', 'lanscan', 'prometheus', 'grafana'] }).then(function (r) {
+      setBusy(false, btn);
+      if (!r.ok) { say('Nothing restarted: ' + ((r.data.errors || []).join(' ') || 'the server refused the request.'), 'err'); return; }
+      var msg = restartSummary(r.data).trim();
+      say((/Did not/.test(msg) ? '' : '✓ ') + msg, /Did not/.test(msg) ? 'err' : 'ok');
+    }, function () { setBusy(false, btn); say('Restart not confirmed: ' + UNREACHABLE, 'err'); });
+  });
+
+  // Time zone suggestions from the browser's own list (no network).
+  try { $('tz-list').replaceChildren.apply($('tz-list'), Intl.supportedValuesOf('timeZone').map(function (z) { var o = document.createElement('option'); o.value = z; return o; })); } catch (e) {}
+
+  // Mark the section in view in the table of contents.
+  var links = {}, pinned = false, groups = [].slice.call(document.querySelectorAll('.group'));
+  function mark(id) { Object.keys(links).forEach(function (k) { if (k === id) links[k].setAttribute('aria-current', 'location'); else links[k].removeAttribute('aria-current'); }); }
+  [].forEach.call(document.querySelectorAll('.toc a'), function (a) {
+    links[a.hash.slice(1)] = a;
+    a.addEventListener('click', function () { mark(a.hash.slice(1)); pinned = true; });  // short last sections can't scroll to the top
+  });
+  function spy() {  // the last section whose top has passed 30 % of the window; the last one at the page bottom
+    if (pinned) return;
+    var cur = groups[0].id;
+    groups.forEach(function (g) { if (g.getBoundingClientRect().top < innerHeight * 0.3) cur = g.id; });
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) cur = groups[groups.length - 1].id;
+    mark(cur);
+  }
+  ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(function (t) { addEventListener(t, function () { pinned = false; }, { passive: true }); });  // the person scrolls again
+  addEventListener('scroll', function () { requestAnimationFrame(spy); }, { passive: true });
+  if (location.hash.slice(1) in links) { mark(location.hash.slice(1)); pinned = true; } else spy();
+  dirty();
+})();
+</script>
+</body>
+</html>

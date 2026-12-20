@@ -6,6 +6,7 @@ Also runnable as a plain script.
 import json
 import math
 import os
+import re
 import sys
 import tempfile
 from zoneinfo import ZoneInfo
@@ -609,8 +610,8 @@ def test_settings_page_shows_defaults_and_save_keeps_unset_keys():
     settings = _settings("GATEWAY_IP=192.168.1.1\n")
     client = settings.app.test_client()
     page = client.get("/settings").get_data(as_text=True)
-    assert 'data-key="PROBE_INTERVAL_SECONDS" data-type="number"\n                   value="30"' in page
-    assert 'data-key="LOADTEST_ENABLED" data-type="toggle"\n                     checked' in page  # default on
+    assert re.search(r'<input[^>]*data-key="PROBE_INTERVAL_SECONDS"[^>]*value="30"', page)
+    assert re.search(r'<input[^>]*data-key="LOADTEST_ENABLED"[^>]*\schecked', page)  # default on
     # A form that submits every field unchanged writes nothing (no PROBE_INTERVAL_SECONDS= blanks).
     every = settings.effective(settings.read_env())
     r = client.post("/api/save", json={"settings": every, "restart": True})

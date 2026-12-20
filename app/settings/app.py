@@ -31,123 +31,128 @@ STARTED = time.time()
 SCHEMA = [
     {
         "id": "targets",
-        "title": "Probe Targets",
-        "icon": "🎯",
+        "title": "What to test",
+        "about": "The router and the internet addresses every probe cycle checks.",
         "settings": [
-            {"key": "GATEWAY_IP", "default": "",    "label": "Gateway (router) IP", "type": "ip",
-             "hint": "Blank = auto-detect. Required on Docker Desktop (Mac/Windows), where auto-detect finds the Docker VM. Private (RFC 1918) address only.",
+            {"key": "GATEWAY_IP", "default": "",    "label": "Router IP address", "type": "ip",
+             "hint": "Set it on every platform: inside Docker, auto-detect only finds Docker's own bridge, so blank means no "
+                     "local-network-or-ISP verdict. Private address only, e.g. 192.168.1.1.",
              "restart": ["monitor", "lanscan"]},  # lanscan derives its subnet from it when LAN_SUBNET is blank
-            {"key": "LAN_SUBNET", "default": "",    "label": "LAN scan subnet", "type": "cidr",
-             "hint": "CIDR the device scanner sweeps, e.g. 192.168.1.0/24. Private ranges only, /20 to /30. Blank = the gateway's /24.",
+            {"key": "LAN_SUBNET", "default": "",    "label": "Network scan range", "type": "cidr",
+             "hint": "The range the device scanner sweeps, e.g. 192.168.1.0/24. Private ranges from /20 to /30 only. "
+                     "Blank = the router's /24. Scan only networks you own.",
              "restart": ["lanscan"]},
-            {"key": "PING_TARGETS", "default": "1.1.1.1,8.8.8.8,9.9.9.9",  "label": "Ping Targets",  "type": "tags", "item": "host",
-             "hint": "Internet IPs or hostnames to ICMP-ping. The gateway is always pinged as well.",
+            {"key": "PING_TARGETS", "default": "1.1.1.1,8.8.8.8,9.9.9.9",  "label": "Ping targets",  "type": "tags", "item": "host",
+             "hint": "Internet IPs or hostnames, separated by commas. The router is always pinged as well.",
              "restart": ["monitor"]},
-            {"key": "DNS_TARGETS", "default": "google.com,cloudflare.com,github.com",   "label": "DNS Targets",   "type": "tags", "item": "host",
-             "hint": "Domains tested for DNS resolution time and success.",
+            {"key": "DNS_TARGETS", "default": "google.com,cloudflare.com,github.com",   "label": "DNS targets",   "type": "tags", "item": "host",
+             "hint": "Domains whose lookup time and success are measured, separated by commas.",
              "restart": ["monitor"]},
-            {"key": "HTTP_TARGETS", "default": "https://www.google.com,https://1.1.1.1",  "label": "HTTP Targets",  "type": "tags", "item": "url",
-             "hint": "Full URLs checked for HTTP reachability and response time.",
+            {"key": "HTTP_TARGETS", "default": "https://www.google.com,https://1.1.1.1",  "label": "Web targets",  "type": "tags", "item": "url",
+             "hint": "Full http:// or https:// URLs checked for reachability and response time, separated by commas.",
              "restart": ["monitor"]},
-            {"key": "PATH_TARGETS", "default": "8.8.8.8",  "label": "Path Targets",  "type": "tags", "item": "host",
-             "hint": "Targets for per-hop traceroute (MTR-style). Usually one WAN IP.",
+            {"key": "PATH_TARGETS", "default": "8.8.8.8",  "label": "Route targets",  "type": "tags", "item": "host",
+             "hint": "Addresses traced hop by hop to show where along the route delay or loss starts. Usually one.",
              "restart": ["monitor"]},
         ],
     },
     {
         "id": "timing",
-        "title": "Probe Timing",
-        "icon": "⏱",
+        "title": "How often",
+        "about": "A probe cycle must finish inside the probe interval; Save explains the limit if it would not.",
         "settings": [
             {"key": "PROBE_INTERVAL_SECONDS", "default": "30",       "label": "Probe interval",       "type": "number", "unit": "s",  "min": 5,   "max": 300, "restart": ["monitor"]},
-            {"key": "OUTAGE_FAIL_THRESHOLD", "default": "3",        "label": "Failed probes before outage", "type": "number", "unit": "", "min": 1, "max": 10, "restart": ["monitor"]},
+            {"key": "OUTAGE_FAIL_THRESHOLD", "default": "3",        "label": "Failed probes before an outage", "type": "number", "unit": "", "min": 1, "max": 10, "restart": ["monitor"]},
             {"key": "PING_COUNT", "default": "10",                   "label": "Pings per probe",       "type": "number", "unit": "",   "min": 1,   "max": 50,  "restart": ["monitor"]},
-            {"key": "PING_PACKET_INTERVAL_SECONDS", "default": "0.5", "label": "Ping packet interval",  "type": "number", "unit": "s",  "min": 0.1, "max": 2,   "step": "0.1", "restart": ["monitor"]},
-            {"key": "PING_PACKET_TIMEOUT_SECONDS", "default": "2",  "label": "Ping packet timeout",   "type": "number", "unit": "s",  "min": 0.5, "max": 10,  "step": "0.5", "restart": ["monitor"]},
-            {"key": "HTTP_TIMEOUT_SECONDS", "default": "5",         "label": "HTTP timeout",          "type": "number", "unit": "s",  "min": 1,   "max": 30,  "restart": ["monitor"]},
-            {"key": "PATH_INTERVAL_SECONDS", "default": "600",        "label": "Path probe interval",   "type": "number", "unit": "s",  "min": 10,  "max": 600, "restart": ["monitor"]},
-            {"key": "PATH_COUNT", "default": "3",                   "label": "Path packets per hop",  "type": "number", "unit": "",   "min": 1,   "max": 20,  "restart": ["monitor"]},
+            {"key": "PING_PACKET_INTERVAL_SECONDS", "default": "0.5", "label": "Time between pings",  "type": "number", "unit": "s",  "min": 0.1, "max": 2,   "step": "0.1", "restart": ["monitor"]},
+            {"key": "PING_PACKET_TIMEOUT_SECONDS", "default": "2",  "label": "Ping timeout",   "type": "number", "unit": "s",  "min": 0.5, "max": 10,  "step": "0.5", "restart": ["monitor"]},
+            {"key": "HTTP_TIMEOUT_SECONDS", "default": "5",         "label": "Web check timeout",          "type": "number", "unit": "s",  "min": 1,   "max": 30,  "restart": ["monitor"]},
+            {"key": "PATH_INTERVAL_SECONDS", "default": "600",        "label": "Route trace interval",   "type": "number", "unit": "s",  "min": 10,  "max": 600, "restart": ["monitor"]},
+            {"key": "PATH_COUNT", "default": "3",                   "label": "Route trace packets per hop",  "type": "number", "unit": "",   "min": 1,   "max": 20,  "restart": ["monitor"]},
         ],
     },
     {
         "id": "speedtest",
-        "title": "Speedtest",
-        "icon": "⚡",
+        "title": "Speed test",
+        "about": "Measures download, upload and latency under load. It uses real data on every run.",
         "settings": [
-            {"key": "LOADTEST_ENABLED", "default": "true",          "label": "Speedtest enabled",    "type": "toggle",
-             "hint": "Disable on metered links. Data use scales with line speed: about 90 MB per run at 50/25 Mbps, gigabytes on gigabit.",
+            {"key": "LOADTEST_ENABLED", "default": "true",          "label": "Run speed tests",    "type": "toggle",
+             "hint": "Turn off on metered links. Data use scales with line speed: about 90 MB per run at 50/25 Mbps, gigabytes on gigabit.",
              "restart": ["monitor"]},
-            {"key": "LOADTEST_INTERVAL_SECONDS", "default": "10800", "label": "Speedtest interval",   "type": "number", "unit": "s", "min": 300, "max": 86400, "restart": ["monitor"]},
-            {"key": "LOADTEST_START_DELAY_SECONDS", "default": "30", "label": "Start delay",       "type": "number", "unit": "s", "min": 0,   "max": 300,   "restart": ["monitor"]},
-            {"key": "SPEEDTEST_SERVER_ID", "default": "",       "label": "Pin Ookla server ID",  "type": "text", "pattern": r"\d{0,9}",
-             "hint": "Leave blank to let Ookla pick the nearest server automatically.",
+            {"key": "LOADTEST_INTERVAL_SECONDS", "default": "10800", "label": "Time between speed tests",   "type": "number", "unit": "s", "min": 300, "max": 86400, "restart": ["monitor"]},
+            {"key": "LOADTEST_START_DELAY_SECONDS", "default": "30", "label": "Delay after start",       "type": "number", "unit": "s", "min": 0,   "max": 300,   "restart": ["monitor"]},
+            {"key": "SPEEDTEST_SERVER_ID", "default": "",       "label": "Ookla server ID",  "type": "text", "pattern": r"\d{0,9}",
+             "error": "use digits only (up to 9), or leave it blank",
+             "hint": "Leave blank to let Ookla pick the nearest server.",
              "restart": ["monitor"]},
         ],
     },
     {
         "id": "seasonal",
-        "title": "Seasonal Analysis",
-        "icon": "📈",
+        "title": "Normal range",
+        "about": "Learns what latency is normal for each hour of the week, so the dashboard can show when now is unusual.",
         "settings": [
-            {"key": "SEASONAL_WINDOW_DAYS", "default": "14",    "label": "Baseline window",   "type": "number", "unit": "days", "min": 3,  "max": 90,   "restart": ["monitor"]},
-            {"key": "SEASONAL_MIN_SAMPLES", "default": "12",    "label": "Min samples",       "type": "number", "unit": "",     "min": 3,  "max": 50,   "restart": ["monitor"],
-             "hint": "Minimum historical samples before publishing a seasonal expectation."},
-            {"key": "SEASONAL_REFRESH_SECONDS", "default": "600","label": "Refresh interval",  "type": "number", "unit": "s",    "min": 60, "max": 3600, "restart": ["monitor"]},
-            {"key": "SEASONAL_STEP_SECONDS", "default": "300",   "label": "History step",      "type": "number", "unit": "s",    "min": 60, "max": 600,  "restart": ["monitor"]},
+            {"key": "SEASONAL_WINDOW_DAYS", "default": "14",    "label": "History used",   "type": "number", "unit": "days", "min": 3,  "max": 90,   "restart": ["monitor"]},
+            {"key": "SEASONAL_MIN_SAMPLES", "default": "12",    "label": "Samples needed",       "type": "number", "unit": "",     "min": 3,  "max": 50,   "restart": ["monitor"],
+             "hint": "Samples of an hour-of-week slot needed before its normal range is shown."},
+            {"key": "SEASONAL_REFRESH_SECONDS", "default": "600","label": "Recalculate every",  "type": "number", "unit": "s",    "min": 60, "max": 3600, "restart": ["monitor"]},
+            {"key": "SEASONAL_STEP_SECONDS", "default": "300",   "label": "History resolution",      "type": "number", "unit": "s",    "min": 60, "max": 600,  "restart": ["monitor"]},
         ],
     },
     {
         "id": "alerts",
         "title": "Alerts",
-        "icon": "🔔",
+        "about": "A WhatsApp message when an outage starts and when it ends.",
         "settings": [
-            {"key": "ALERTS_ENABLED", "default": "false",    "label": "WhatsApp alerts",  "type": "toggle",
-             "hint": "Sends a WhatsApp message on outage start and recovery.",
+            {"key": "ALERTS_ENABLED", "default": "false",    "label": "Send WhatsApp alerts",  "type": "toggle",
              "restart": ["monitor"]},
-            {"key": "ALERT_TARGETS", "default": "internet",     "label": "Alert on targets", "type": "tags", "item": "any",
-             "hint": "Which targets trigger an alert. 'internet' = all-providers-down.",
+            {"key": "ALERT_TARGETS", "default": "internet",     "label": "Alert on",  "type": "tags", "item": "any",
+             "hint": "Targets whose outage sends an alert, separated by commas. internet = every internet target is down.",
              "restart": ["monitor"]},
-            {"key": "TZ", "default": "UTC",                "label": "Display timezone", "type": "tz",
-             "hint": "IANA timezone for log/alert display only (data is stored in UTC), e.g. America/New_York",
+            {"key": "TZ", "default": "UTC",                "label": "Time zone", "type": "tz",
+             "hint": "IANA name such as America/Toronto. Used for log and alert times and the hour-of-week baseline; data is stored in UTC.",
              "restart": ["monitor"]},
-            {"key": "WHATSAPP_PROVIDER", "default": "callmebot", "label": "WhatsApp provider","type": "select",
-             "options": ["callmebot", "twilio"], "restart": ["monitor"]},
-            {"key": "CALLMEBOT_PHONE", "default": "",   "label": "CallMeBot phone",  "type": "password", "pattern": r"\d{6,15}|",
-             "hint": "International format without +, e.g. 14155551234. Stored value is hidden; type a new one to replace it, clear the box to remove it.",
+            {"key": "WHATSAPP_PROVIDER", "default": "callmebot", "label": "WhatsApp service","type": "select",
+             "options": ["callmebot", "twilio"], "names": {"callmebot": "CallMeBot", "twilio": "Twilio"},
+             "hint": "Twilio reads its four TWILIO_* values from the .env file (see .env.example); they are not editable here.",
+             "restart": ["monitor"]},
+            {"key": "CALLMEBOT_PHONE", "default": "",   "label": "CallMeBot phone number",  "type": "password", "pattern": r"\d{6,15}|",
+             "error": "use 6 to 15 digits in international format without + or spaces, e.g. 14155551234",
+             "hint": "International format without +, e.g. 14155551234.",
              "restart": ["monitor"]},
             {"key": "CALLMEBOT_APIKEY", "default": "",  "label": "CallMeBot API key","type": "password", "pattern": r"[A-Za-z0-9_.-]{0,64}",
+             "error": "use up to 64 letters, digits, dots, dashes or underscores",
              "restart": ["monitor"]},
         ],
     },
     {
         "id": "router",
-        "title": "Router Device List",
-        "icon": "📡",
+        "title": "Router device list",
+        "about": "Optional. Reads the router's own list of devices (names, MACs, WiFi band) every 5 minutes. Read-only: it never "
+                 "changes anything on the router.",
         "settings": [
             {"key": "ROUTER_URL", "default": "", "label": "Router address", "type": "router_url",
-             "hint": "Optional, e.g. https://192.168.1.1. With a password set, the scanner logs in to the router every 5 minutes, "
-                     "reads its list of devices (names, MACs, WiFi band) and logs out. It never changes anything on the router.",
+             "hint": "e.g. https://192.168.1.1. With a password set, the scanner logs in, reads the device list and logs out.",
              "restart": ["lanscan"]},
             {"key": "ROUTER_TYPE", "default": "huawei_hilink", "label": "Router type", "type": "select",
-             "options": ["huawei_hilink"], "hint": "Huawei HiLink routers (web API) are the only type so far.",
+             "options": ["huawei_hilink"], "names": {"huawei_hilink": "Huawei HiLink"}, "hint": "Huawei HiLink routers (web API) are the only type so far.",
              "restart": ["lanscan"]},
-            {"key": "ROUTER_USER", "default": "admin", "label": "Router user", "type": "text", "pattern": r"[A-Za-z0-9_.@-]{0,32}",
+            {"key": "ROUTER_USER", "default": "admin", "label": "Router user name", "type": "text", "pattern": r"[A-Za-z0-9_.@-]{0,32}",
+             "error": "use up to 32 letters, digits, dots, dashes, underscores or @",
              "restart": ["lanscan"]},
             {"key": "ROUTER_PASSWORD", "default": "", "label": "Router password", "type": "password",
-             "hint": "The router admin password, stored in plain text in .env and never shown again; clear the box to remove it. "
-                     "After one refused login the scanner stops trying, so the router cannot lock its admin account: to try "
-                     "the same password again, clear it, save, then enter it again. Changing the address, type or user needs "
-                     "the password typed again in the same save.",
+             "hint": "The router admin password, stored in plain text in .env and never shown here. After one refused login the "
+                     "scanner stops trying, so the router cannot lock its admin account: to retry the same password, Remove it, "
+                     "save, then enter it again. Changing the address, type or user needs the password typed again in the same save.",
              "restart": ["lanscan"]},
         ],
     },
     {
         "id": "misc",
         "title": "Advanced",
-        "icon": "⚙️",
         "settings": [
-            {"key": "ENRICH", "default": "true", "label": "Hostname enrichment", "type": "toggle",
-             "hint": "Resolve IPs to owner labels (Google, Cloudflare, etc.) via rDNS and ipinfo.io.",
+            {"key": "ENRICH", "default": "true", "label": "Name the owners of IP addresses", "type": "toggle",
+             "hint": "Labels IPs (Google, Cloudflare and so on) by reverse DNS, then ipinfo.io for public IPs no built-in rule matches.",
              "restart": ["monitor"]},
         ],
     },
@@ -291,7 +296,7 @@ def validate(updates: dict, env: dict[str, str]) -> tuple[dict[str, str], list[s
                     errors.append(f"{label}: {exc}")
                     continue
         elif "pattern" in spec and not re.fullmatch(spec["pattern"], val):
-            errors.append(f"{label}: invalid format")
+            errors.append(f"{label}: {spec.get('error', 'invalid format')}")
             continue
         if val != current[key]:
             changed[key] = val
@@ -394,7 +399,7 @@ def harden(resp):
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "no-referrer"
     resp.headers["Content-Security-Policy"] = (
-        "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+        "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline'; "  # WebKit styles <select> inline
         "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
     )
     return resp
@@ -411,7 +416,7 @@ def index():
     for k in SECRETS:  # a stored secret never reaches the page
         if env[k]:
             env[k] = MASK
-    return render_template("index.html", schema=SCHEMA, env=env, status=get_status(), token=TOKEN)
+    return render_template("settings.html", schema=SCHEMA, env=env, status=get_status(), token=TOKEN)
 
 
 # --- homepage status: read-only, from Prometheus (series defined in config/prometheus/rules.yml and app/monitor) ---
@@ -516,8 +521,8 @@ def build_status() -> dict:
     states = {m.get("state") for m, v in (r["router_list"] or []) if v == 1}
     if "blocked" in states:
         router_list = _row("attention", "Login refused.", "The scanner stopped trying so the router cannot lock its admin "
-                           "account. Check the router password in Settings: to try the same one again, clear it, save, "
-                           "then enter it again.")
+                           "account. Check the router password in Settings: to try the same one again, use Remove, "
+                           "save, then enter it again.")
     elif "ok" in states:
         router_list = _row("ok", "On.", "Names, MACs and WiFi band come from the router's device list.")
     elif "error" in states:
