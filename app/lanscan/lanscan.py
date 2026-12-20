@@ -467,7 +467,7 @@ def _classify_device(vendor: str, os_family: str, mdns: str, ssdp: str, ports: l
         (["hp ", "hewlett", "jetdirect", "hpsetup"],             "HP Printer"),
         (["canon", "epson", "brother", "xerox", "lexmark"],      "Printer"),
         (["tuya", "meross", "shelly", "tasmota", "espressif", "chengdu"], "Smart Home / IoT"),
-        (["vantiva", "hitron", "rogers", "arris", "technicolor"], "Router / Modem"),
+        (["vantiva", "hitron", "arris", "technicolor"], "Router / Modem"),
         (["netgear", "asus", "linksys", "ubiquiti", "mikrotik", "zyxel", "d-link"], "Network Device"),
         (["synology", "qnap", "drobo", "readynas"],              "NAS"),
         (["windows", "microsoft", "workstation", "msft"],        "Windows PC"),  # "MSFT 5.0": Windows' DHCP vendor class

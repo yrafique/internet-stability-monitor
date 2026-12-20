@@ -12,7 +12,7 @@ ENRICH = os.environ.get("ENRICH", "true").lower() in ("1", "true", "yes", "on")
 
 _CACHE: dict[str, tuple[str, str]] = {}
 _KNOWN = (
-    ("rogers", "Rogers"), ("1e100", "Google"), ("google", "Google"),
+    ("1e100", "Google"), ("google", "Google"),
     ("cloudflare", "Cloudflare"), ("one.one.one.one", "Cloudflare"),
     ("amazon", "AWS"), ("aws", "AWS"), ("microsoft", "Microsoft"),
     ("akamai", "Akamai"), ("fastly", "Fastly"), ("bell", "Bell"),
