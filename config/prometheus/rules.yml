@@ -56,9 +56,6 @@ groups:
         expr: |
           (sum(internet:effective_up{role="internet"}) > bool 0)
             * ((count(internet:effective_up{role="internet"}) - sum(internet:effective_up{role="internet"})) > bool 0)
-      # 1 when the local gateway (router) itself is unreachable: WiFi/LAN fault.
-      - record: internet:gateway_down
-        expr: (max(internet:effective_up{role="gateway"}) == bool 0)
       # Spread of latency across providers that are currently up.
       # Masking by probe_success prevents NaN from a single failed target from
       # making the whole spread undefined (a real partial-failure case where
@@ -200,7 +197,7 @@ groups:
           summary: "Internet monitor probe loop stalled or dead"
           description: "No completed probe cycle within the stale threshold — uptime and outage panels show no data until it recovers."
 
-      # Prometheus cannot even scrape the exporter (container down / frozen).
+      # Prometheus cannot even scrape the exporter (monitor process down or hung).
       - alert: ismMonitorScrapeDown
         expr: up{job="monitor"} == 0
         for: 30s

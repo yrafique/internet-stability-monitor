@@ -32,10 +32,9 @@ tests:
       - {expr: 'ism:fault_domain', eval_time: 5m, exp_samples: [{labels: 'ism:fault_domain', value: 0}]}
       # gateway up x internet down: a real ISP outage
       - {expr: "internet:internet_up:any or on() (internet:local_outage == 1) - 2", eval_time: 20m, exp_samples: [{labels: 'internet:internet_up:any', value: 0}]}
-      - {expr: "(internet:effective_up unless on() (internet:local_outage == 1) or internet:effective_up{role=\"gateway\"} or internet:effective_up * 0 - 1) and on(target) internet_up{target=\"1.1.1.1\"}", eval_time: 20m, exp_samples: [{labels: 'internet:effective_up{job="monitor",instance="monitor:8000",target="1.1.1.1",owner="Cloudflare",role="internet"}', value: 0}]}
+      - {expr: "1 * (last_over_time(internet:effective_up{target=~\".*\"}[45s]) unless on() (max(last_over_time(internet:local_outage[45s])) == 1) or last_over_time(internet:effective_up{target=~\".*\",role=\"gateway\"}[45s]) or last_over_time(internet:effective_up{target=~\".*\"}[45s]) * 0 - 1) and on(target) internet_up{target=\"1.1.1.1\"}", eval_time: 20m, exp_samples: [{labels: '{job="monitor",instance="monitor:8000",target="1.1.1.1",owner="Cloudflare",role="internet"}', value: 0}]}
       - {expr: 'internet:internet_up:any', eval_time: 20m, exp_samples: [{labels: 'internet:internet_up:any', value: 0}]}
       - {expr: 'internet:all_down', eval_time: 20m, exp_samples: [{labels: 'internet:all_down', value: 1}]}
-      - {expr: 'internet:gateway_down', eval_time: 20m, exp_samples: [{labels: 'internet:gateway_down', value: 0}]}
       - {expr: 'ism:fault_domain', eval_time: 20m, exp_samples: [{labels: 'ism:fault_domain', value: 1}]}
     alert_rule_test:
       - {alertname: InternetAllProvidersDown, eval_time: 20m, exp_alerts: [{exp_labels: {severity: critical}, exp_annotations: {summary: "All WAN providers unreachable (ISP / link outage)", description: "Every monitored internet target has been down for 30s."}}]}
@@ -59,10 +58,9 @@ tests:
       - {expr: 'internet:internet_up:any', eval_time: 4m, exp_samples: [{labels: 'internet:internet_up:any', value: 1}]}
       # gateway down x internet up: internet is unknown (-1), never down
       - {expr: "internet:internet_up:any or on() (internet:local_outage == 1) - 2", eval_time: 7m, exp_samples: [{labels: '{}', value: -1}]}
-      - {expr: "internet:effective_up unless on() (internet:local_outage == 1) or internet:effective_up{role=\"gateway\"} or internet:effective_up * 0 - 1", eval_time: 7m, exp_samples: [{labels: 'internet:effective_up{job="monitor",instance="monitor:8000",target="192.168.1.1",owner="LAN",role="gateway"}', value: 0}, {labels: '{job="monitor",instance="monitor:8000",target="1.1.1.1",owner="Cloudflare",role="internet"}', value: -1}]}
-      - {expr: "internet:effective_up unless on() (internet:local_outage == 1) or internet:effective_up{role=\"gateway\"} or internet:effective_up * 0 - 1", eval_time: 4m, exp_samples: [{labels: 'internet:effective_up{job="monitor",instance="monitor:8000",target="192.168.1.1",owner="LAN",role="gateway"}', value: 1}, {labels: 'internet:effective_up{job="monitor",instance="monitor:8000",target="1.1.1.1",owner="Cloudflare",role="internet"}', value: 1}]}
+      - {expr: "1 * (last_over_time(internet:effective_up{target=~\".*\"}[45s]) unless on() (max(last_over_time(internet:local_outage[45s])) == 1) or last_over_time(internet:effective_up{target=~\".*\",role=\"gateway\"}[45s]) or last_over_time(internet:effective_up{target=~\".*\"}[45s]) * 0 - 1)", eval_time: 7m, exp_samples: [{labels: '{job="monitor",instance="monitor:8000",target="192.168.1.1",owner="LAN",role="gateway"}', value: 0}, {labels: '{job="monitor",instance="monitor:8000",target="1.1.1.1",owner="Cloudflare",role="internet"}', value: -1}]}
+      - {expr: "1 * (last_over_time(internet:effective_up{target=~\".*\"}[45s]) unless on() (max(last_over_time(internet:local_outage[45s])) == 1) or last_over_time(internet:effective_up{target=~\".*\",role=\"gateway\"}[45s]) or last_over_time(internet:effective_up{target=~\".*\"}[45s]) * 0 - 1)", eval_time: 4m, exp_samples: [{labels: '{job="monitor",instance="monitor:8000",target="192.168.1.1",owner="LAN",role="gateway"}', value: 1}, {labels: '{job="monitor",instance="monitor:8000",target="1.1.1.1",owner="Cloudflare",role="internet"}', value: 1}]}
       - {expr: 'internet:internet_up:any', eval_time: 7m, exp_samples: []}
-      - {expr: 'internet:gateway_down', eval_time: 7m, exp_samples: [{labels: 'internet:gateway_down', value: 1}]}
       # gateway down x internet down
       - {expr: 'internet:internet_up:any', eval_time: 20m, exp_samples: []}
       - {expr: 'internet:all_down', eval_time: 20m, exp_samples: []}
@@ -159,7 +157,6 @@ tests:
     promql_expr_test:
       - {expr: 'avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms)', eval_time: 150s, exp_samples: [{labels: '{host="example.com"}', value: 10}]}
       - {expr: 'avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms)', eval_time: 240s, exp_samples: []}
-      - {expr: 'internet_dns_lookup_ms >= 0', eval_time: 240s, exp_samples: [{labels: 'internet_dns_lookup_ms{host="example.com"}', value: 10}]}  # what the old query drew
       - {expr: 'avg_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[15s:15s] offset -1ms)', eval_time: 315s, exp_samples: []}
       - {expr: 'max_over_time((last_over_time(internet_dns_lookup_ms[45s]) >= 0)[60s:15s] offset -1ms)', eval_time: 330s, exp_samples: [{labels: '{host="example.com"}', value: 20}]}
       # offset -1ms: a 60 s point averages exactly the 4 samples in (t-60s, t] (0 0 0 10), not 5
@@ -252,7 +249,7 @@ tests:
 
   # Load-test panels: enabled until 5 min, then LOADTEST_ENABLED=false.
   # Z = the "Disabled (LOADTEST_ENABLED=false)" sentinel; A = Latest Speed
-  # ($__range = 10m). Without ism_feature_enabled (old monitor) nothing changes.
+  # ($__range = 10m). Without an ism_feature_enabled series nothing changes.
   - interval: 15s
     input_series:
       - series: 'ism_feature_enabled{feature="loadtest"}'
@@ -428,8 +425,6 @@ tests:
     promql_expr_test:
       - {expr: "(avg_over_time((last_over_time(internet:latency_spread_ms[90s]) and on() (count(last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0) >= 2))[15s:15s] offset -1ms))", eval_time: 45s, exp_samples: [{labels: "{}", value: 30}]}
       - {expr: "(avg_over_time((last_over_time(internet:latency_spread_ms[90s]) and on() (count(last_over_time(internet_ping_rtt_avg_ms{role=\"internet\"}[45s]) >= 0) >= 2))[15s:15s] offset -1ms))", eval_time: 75s, exp_samples: []}
-      - {expr: "last_over_time(internet:latency_spread_ms[90s])", eval_time: 75s, exp_samples: [{labels: "internet:latency_spread_ms", value: 30}]}
-      # ^ what the old panel drew
 
   # Latency Min / Avg / Max (panel 5, $__range = 3m): the probe loop stalls at
   # 5 min (heartbeat frozen, stale from 345 s) while scrapes go on returning the
@@ -452,8 +447,6 @@ tests:
       - {expr: "min(min_over_time((internet_ping_rtt_min_ms{role=\"internet\"} and on(job, instance) (internet:monitor:fresh == 1))[3m:15s]))", eval_time: 10m, exp_samples: []}
       - {expr: "sum(sum_over_time((internet_ping_rtt_avg_ms{role=\"internet\"} >= 0 and on(job, instance) (internet:monitor:fresh == 1))[3m:30s])) / sum(count_over_time((internet_ping_rtt_avg_ms{role=\"internet\"} >= 0 and on(job, instance) (internet:monitor:fresh == 1))[3m:30s]))", eval_time: 10m, exp_samples: []}
       - {expr: "max(max_over_time((internet_ping_rtt_max_ms{role=\"internet\"} and on(job, instance) (internet:monitor:fresh == 1))[3m:15s]))", eval_time: 10m, exp_samples: []}
-      - {expr: "min(min_over_time(internet_ping_rtt_min_ms{role=\"internet\"}[3m]))", eval_time: 10m, exp_samples: [{labels: "{}", value: 5}]}
-      # ^ what the old Min showed
 
   # Latency vs Seasonal Baseline (panel 16, inner parts, $__interval = 15s):
   # Expected averages the same targets as Actual. 8.8.8.8 (expected 50) fails

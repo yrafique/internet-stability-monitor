@@ -26,7 +26,7 @@ class Base(unittest.TestCase):
         self.path = os.path.join(self.dir.name, ".env")
         with open(self.path, "w") as fh:
             fh.write("# my notes\nUNKNOWN_KEY=keep me\nTZ=UTC\n\nCALLMEBOT_APIKEY=sekret123\nCALLMEBOT_PHONE=15551230000\n")
-        p = [mock.patch.object(sapp, "ENV_PATH", self.path), mock.patch.object(envfile, "ENV_PATH", self.path),
+        p = [mock.patch.object(sapp, "ENV_PATH", self.path),
              mock.patch.object(sapp, "_supervisorctl", lambda *a: "")]
         for x in p:
             x.start()

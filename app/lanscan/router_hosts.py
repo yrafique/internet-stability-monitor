@@ -325,9 +325,9 @@ class RouterReader:
         except LoginRefused as exc:
             self._block(str(exc))
         except LoginBusy as exc:  # the password was not checked: one more try at the next poll, never sooner
-            self.state, self.message = "error", f"Login not done: {exc}. Trying again in {self.poll_seconds:g}s."
+            self.state, self.message = "error", f"Login not done: {exc}. Trying again with the first network scan after {self.poll_seconds:g}s."
         except Exception as exc:  # noqa: BLE001 - unreachable, timeout, odd XML: try again at the next poll
-            self.state, self.message = "error", f"Router not read: {_describe(exc)}. Trying again in {self.poll_seconds:g}s."
+            self.state, self.message = "error", f"Router not read: {_describe(exc)}. Trying again with the first network scan after {self.poll_seconds:g}s."
         return self.devices
 
     def status(self) -> dict:

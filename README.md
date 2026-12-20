@@ -256,7 +256,7 @@ name the router knows, the WiFi band (the *Band* column) and the DHCP vendor cla
 has its own MAC, mDNS or DHCP name, that wins. *Online* is still the scanner's own probe: the router remembers
 sleeping and departed devices, so it never marks a device online and never adds one.
 
-| Safety | |
+| Safety | How it is handled |
 |---|---|
 | Password | Stored in plain text in `.env` (the Settings page writes it) and never shown again; use Remove, then save, to delete it. Like every `.env` setting it is in the container's process environment, and in `docker inspect` once the container is recreated. |
 | Wrong password | After one refused login the scanner stops trying, also after a restart (it keeps a salted hash in `/data`, never the password), so the router cannot lock its admin account. The home page shows *Router device list: Login refused*. To try the same password again, use Remove, save, then enter it again. A busy or already-logged-in answer only skips one try. |

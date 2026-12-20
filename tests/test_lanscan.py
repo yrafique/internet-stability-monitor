@@ -35,6 +35,12 @@ class SubnetTest(unittest.TestCase):
     def test_route_fallback(self):
         self.assertEqual(lanscan.resolve_subnet(" ", "", "172.18.0.0/24"), ("172.18.0.0/24", "container route"))
 
+    def test_detect_subnet_of_default_route_interface(self):
+        from unittest import mock
+        out = "default via 172.18.0.1 dev eth0\n10.9.0.0/24 dev eth1 scope link\n172.18.0.0/16 dev eth0 scope link src 172.18.0.2\n"
+        with mock.patch.object(lanscan.subprocess, "check_output", return_value=out):
+            self.assertEqual(lanscan._detect_lan_subnet(), "172.18.0.0/16")
+
     def test_route_fallback_narrows_a_big_bridge_to_our_own_24(self):
         orig = lanscan._OWN_IPS
         lanscan._OWN_IPS = {"172.18.0.2"}
@@ -53,10 +59,10 @@ class SubnetTest(unittest.TestCase):
     def test_rejected_setting_falls_through_to_next_source(self):
         from unittest import mock
         with mock.patch.dict(os.environ, {"LAN_SUBNET": "0.0.0.0/0", "GATEWAY_IP": "192.168.1.1"}), \
-                mock.patch.object(lanscan, "_detect_lan_subnet", return_value=("172.18.0.0/24", "172.18.0.1")):
+                mock.patch.object(lanscan, "_detect_lan_subnet", return_value="172.18.0.0/24"):
             self.assertEqual(lanscan._initial_subnet(), ("192.168.1.0/24", "GATEWAY_IP"))
         with mock.patch.dict(os.environ, {"LAN_SUBNET": "8.8.8.0/24", "GATEWAY_IP": "9.9.9.9"}), \
-                mock.patch.object(lanscan, "_detect_lan_subnet", return_value=("1.1.1.0/24", "1.1.1.1")):
+                mock.patch.object(lanscan, "_detect_lan_subnet", return_value="1.1.1.0/24"):
             self.assertEqual(lanscan._initial_subnet(), ("", "none"))  # nothing acceptable: scan nothing
 
     def test_ports_cannot_inject_nmap_options(self):

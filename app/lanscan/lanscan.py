@@ -40,31 +40,27 @@ def _collect_own_ips() -> set[str]:
     return ips
 
 
-def _detect_lan_subnet(fallback: str = "192.168.1.0/24") -> tuple[str, str]:
-    """Subnet and gateway from the container's routing table (host mode on Linux/Pi)."""
+def _detect_lan_subnet() -> str:
+    """Subnet of the default route's interface (inside Docker: the container's bridge network)."""
     try:
         out = subprocess.check_output(["ip", "route", "show"], text=True, stderr=subprocess.DEVNULL)
-        gateway = iface = subnet = ""
+        iface = ""
         for line in out.splitlines():
             if line.startswith("default "):
-                m = re.search(r"via (\S+).*dev (\S+)", line)
+                m = re.search(r"via \S+.*dev (\S+)", line)
                 if m:
-                    gateway, iface = m.group(1), m.group(2)
+                    iface = m.group(1)
         for line in out.splitlines():
             if not line.startswith("default") and iface and f"dev {iface}" in line:
                 m = re.match(r"(\d+\.\d+\.\d+\.\d+/\d+)", line)
                 if m:
-                    subnet = m.group(1)
-                    break
-        if subnet and gateway:
-            return subnet, gateway
+                    return m.group(1)
     except Exception:
         pass
     for ip in _OWN_IPS:
         if not ip.startswith("127.") and not ip.startswith("172."):
-            parts = ip.rsplit(".", 1)
-            return f"{parts[0]}.0/24", f"{parts[0]}.1"
-    return fallback, fallback.rsplit(".", 1)[0] + ".1"
+            return f"{ip.rsplit('.', 1)[0]}.0/24"
+    return "192.168.1.0/24"
 
 
 _RFC1918 = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
@@ -101,7 +97,7 @@ _OWN_IPS: set[str] = _collect_own_ips()
 
 def _initial_subnet() -> tuple[str, str]:
     """A rejected setting is reported and the next source is tried; ("", "none") means scan nothing."""
-    args = [os.environ.get("LAN_SUBNET", ""), os.environ.get("GATEWAY_IP", ""), _detect_lan_subnet()[0]]
+    args = [os.environ.get("LAN_SUBNET", ""), os.environ.get("GATEWAY_IP", ""), _detect_lan_subnet()]
     for i in range(3):
         try:
             return resolve_subnet(*args)
@@ -134,7 +130,7 @@ def _safe_ports(value: str) -> str:
 LAN_PORTS            = _safe_ports(os.environ.get("LAN_PORTS", DEFAULT_PORTS))
 NMAP_TIMEOUT         = 1800  # seconds; a hung nmap must not stall the scanner forever
 EXPORTER_PORT        = 8001  # Prometheus scrapes this fixed port
-OS_SCAN_ENABLED      = os.environ.get("OS_SCAN_ENABLED", "false").lower() in ("1", "true", "yes")
+OS_SCAN_ENABLED      = os.environ.get("OS_SCAN_ENABLED", "false").lower() in ("1", "true", "yes", "on")
 NMAP_OUI_PATH        = "/usr/share/nmap/nmap-mac-prefixes"
 
 DEVICE_INFO = Gauge(
@@ -142,7 +138,7 @@ DEVICE_INFO = Gauge(
     ["ip", "mac", "hostname", "vendor", "os_family", "device_type", "mdns_name", "band"],
 )
 DEVICE_ONLINE   = Gauge("lan_device_online",         "1 if device responded",          ["ip"])
-DEVICE_RTT      = Gauge("lan_device_rtt_ms",         "ARP round-trip time (ms)",       ["ip"])
+DEVICE_RTT      = Gauge("lan_device_rtt_ms",         "Discovery round-trip time (ms): ARP on the local segment, ICMP echo behind NAT", ["ip"])
 DEVICE_PORT     = Gauge("lan_device_open_port",      "1 per open port detected",       ["ip", "port", "service", "product"])
 DEVICES_TOTAL   = Gauge("lan_devices_total",         "Total devices seen this cycle")
 DEVICES_ONLINE  = Gauge("lan_devices_online",        "Devices that responded this cycle")
@@ -480,9 +476,6 @@ def _classify_device(vendor: str, os_family: str, mdns: str, ssdp: str, ports: l
     ]
     for keywords, label in checks:
         if any(k in combined for k in keywords):
-            if label == "Network Device" and any(k in combined for k in ["tp-link", "tplink"]):
-                if any(k in combined for k in ["kasa", "tapo", "hs1", "hs2", "ep2", "lb1"]):
-                    return "Smart Home / IoT"
             return label
     if any(k in combined for k in ["tp-link", "tplink"]):
         if any(k in combined for k in ["kasa", "tapo", "hs1", "hs2", "ep2", "lb1"]):
@@ -506,7 +499,7 @@ def _classify_device(vendor: str, os_family: str, mdns: str, ssdp: str, ports: l
     return "Unknown"
 
 
-# Local segment (host mode on Linux/Pi): nmap uses ARP by itself, so every "up" host is real and has a MAC.
+# On the scanned segment (one of our own IPs is in it): nmap uses ARP by itself, so every "up" host is real and has a MAC.
 DISCOVERY_ARGS = "-sn -PS22,80,443,53,445,5353,62078 -PA80 -PE -R -T4 --host-timeout 5s"
 # Behind Docker Desktop NAT the VM answers TCP probes (SYN/ACK, even connect()) for every address, so only
 # ICMP echo is trustworthy. Hosts that do not answer ping are still listed via the router's reverse-DNS names.

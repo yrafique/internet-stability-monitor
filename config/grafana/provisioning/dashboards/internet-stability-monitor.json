@@ -1016,7 +1016,7 @@
     {
       "id": 40,
       "type": "stat",
-      "title": "Gateway (auto-detected)",
+      "title": "Gateway",
       "description": "The router the monitor treats as role=gateway, and how it was found.",
       "datasource": {
         "type": "prometheus",
@@ -2094,23 +2094,7 @@
           },
           "noValue": "Needs at least two reachable internet targets"
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "spread"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "fixedColor": "#FADE2A",
-                  "mode": "fixed"
-                }
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 8,
@@ -2458,13 +2442,6 @@
           "options": {
             "regex": "/(^|· )LAN · /",
             "renamePattern": "$1Router · "
-          }
-        },
-        {
-          "id": "renameByRegex",
-          "options": {
-            "regex": "/\\(gateway\\)/",
-            "renamePattern": "(local network)"
           }
         }
       ],
@@ -2843,13 +2820,6 @@
           "options": {
             "regex": "/(^|· )LAN · /",
             "renamePattern": "$1Router · "
-          }
-        },
-        {
-          "id": "renameByRegex",
-          "options": {
-            "regex": "/\\(gateway\\)/",
-            "renamePattern": "(local network)"
           }
         }
       ],
@@ -3270,13 +3240,6 @@
             "regex": "/(^|· )LAN · /",
             "renamePattern": "$1Router · "
           }
-        },
-        {
-          "id": "renameByRegex",
-          "options": {
-            "regex": "/\\(gateway\\)/",
-            "renamePattern": "(local network)"
-          }
         }
       ],
       "interval": "15s"
@@ -3368,13 +3331,6 @@
           "options": {
             "regex": "/(^|· )LAN · /",
             "renamePattern": "$1Router · "
-          }
-        },
-        {
-          "id": "renameByRegex",
-          "options": {
-            "regex": "/\\(gateway\\)/",
-            "renamePattern": "(local network)"
           }
         }
       ],
@@ -5103,36 +5059,12 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Product"
+              "options": "Product / Version"
             },
             "properties": [
               {
                 "id": "custom.width",
                 "value": 200
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Value"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Time"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
               }
             ]
           }

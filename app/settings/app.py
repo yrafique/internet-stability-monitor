@@ -25,7 +25,7 @@ MASK = "********"                   # shown instead of a stored secret; sending 
 _lock = threading.Lock()
 
 ENV_PATH = envfile.ENV_PATH
-PROM_URL = os.environ.get("PROMETHEUS_URL", "http://127.0.0.1:9090")  # the container's own Prometheus; overridable for tests/dev
+PROM_URL = "http://127.0.0.1:9090"  # the container's own Prometheus
 STARTED = time.time()
 
 SCHEMA = [
@@ -128,7 +128,8 @@ SCHEMA = [
     {
         "id": "router",
         "title": "Router device list",
-        "about": "Optional. Reads the router's own list of devices (names, MACs, WiFi band) every 5 minutes. Read-only: it never "
+        "about": "Optional. Reads the router's own list of devices (names, MACs, WiFi band) once per network scan, at most "
+                 "every 5 minutes. Read-only: it never "
                  "changes anything on the router.",
         "settings": [
             {"key": "ROUTER_URL", "default": "", "label": "Router address", "type": "router_url",
@@ -424,7 +425,7 @@ def index():
 _FRESH = "internet:monitor:fresh"
 _Q = {
     "fresh": f"max({_FRESH})",
-    "local": "max(internet:local_outage)",                 # 1 = gateway down / impaired (needs the newer rules; absent otherwise)
+    "local": "max(internet:local_outage)",                 # 1 = gateway down / impaired
     "fault": "max(ism:fault_domain)",                      # 0 ok, 1 ISP, 2 WiFi/LAN, 3 internet losing packets but router not measured (10 min loss rule)
     "all_down": "max(internet:all_down)",
     "any_up": "max(internet:internet_up:any)",
@@ -526,7 +527,8 @@ def build_status() -> dict:
     elif "ok" in states:
         router_list = _row("ok", "On.", "Names, MACs and WiFi band come from the router's device list.")
     elif "error" in states:
-        router_list = _row("wait", "Not read at the last try.", "The scanner tries again every 5 minutes; see the container logs.")
+        router_list = _row("wait", "Not read at the last try.", "The scanner tries again with a later network scan "
+                           "(at most every 5 minutes); see the container logs.")
     elif "waiting" in states:
         router_list = _row("wait", "Starting up.", "The first read follows the next network scan.")
     else:

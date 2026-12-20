@@ -4,7 +4,7 @@ FROM prom/prometheus:v2.55.1 AS prom
 FROM grafana/grafana:11.3.0 AS graf
 
 FROM python:3.13-alpine
-RUN apk add --no-cache nmap nmap-scripts tzdata ca-certificates musl-utils \
+RUN apk add --no-cache nmap nmap-scripts tzdata ca-certificates \
     && pip install --no-cache-dir "setuptools<81" supervisor==4.2.5
 
 COPY --from=prom /bin/prometheus /bin/prometheus
