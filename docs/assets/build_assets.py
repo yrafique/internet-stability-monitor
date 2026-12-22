@@ -1,5 +1,5 @@
-"""Writes every README image to docs/assets/ as <name>-light.svg and <name>-dark.svg, and the
-contrast measurements of their text to docs/assets/tokens.json.
+"""Writes the README's drawn images to docs/assets/ as <name>-light.svg and <name>-dark.svg, the project
+icon as icon.svg, and the contrast measurements of the diagrams' text to docs/assets/tokens.json.
 
 Run from the repo root: python3 docs/assets/build_assets.py [output dir, default: this script's folder]
 
@@ -14,8 +14,8 @@ on GitHub in Chromium, Safari/WebKit, the mobile app and plain SVG renderers:
   - every text run is checked against the room it has with a deliberately wide width estimate
     (DejaVu Sans, the widest common fallback), so a font swap cannot make it overflow;
   - diagrams are 640 units wide with text of 22 units or more, about 11 px on a 390 px phone;
-  - the only animation is a pulse that is invisible in the static frame and off under
-    prefers-reduced-motion.
+  - the only animation is the hero's traces being drawn once, left to right; the static frame is the
+    finished picture, and it is what prefers-reduced-motion shows.
 """
 import json
 import xml.etree.ElementTree as ET
@@ -41,7 +41,7 @@ TOKENS = {
 ROLES = dict(ink="primary text", muted="secondary text", healthy="up / all good / get started",
              degraded="spike, slow, caution", outage="down, failed probe, problems",
              local="your side: monitor, WiFi, LAN, router", isp="their side: ISP and internet")
-SANS = "system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+SANS = "-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Helvetica,Arial,sans-serif"
 MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
 MIN_TEXT = 22          # smallest text size in a 640-wide diagram (~11 px at 390 px phone width)
 
@@ -95,6 +95,7 @@ def text(t, x, y, s, size, fill, room, bold=False, mono=False, anchor="start", w
     fw = weight or (700 if bold else 500)
     return (f'<text x="{x:g}" y="{y:g}" font-family="{MONO if mono else SANS}" font-size="{size}" '
             f'font-weight="{fw}" fill="{t[fill] if fill in t else fill}"'
+            + (f' letter-spacing="{-size * .02:g}"' if size >= 30 else "")
             + (f' text-anchor="{anchor}"' if anchor != "start" else "") + f">{s}</text>")
 
 
@@ -135,67 +136,82 @@ def chip(t, cx, cy, label, colour, size=22, h=40):
             + text(t, cx, cy + size * 0.36, label, size, "on", w - 20, bold=True, anchor="middle"))
 
 
+# --------------------------------------------------------------------------- project icon
+ICON = ('<defs><linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2a97ff"/>'
+        '<stop offset="1" stop-color="#0a6fe0"/></linearGradient></defs>'
+        '<rect width="512" height="512" rx="115" fill="url(#tile)"/>'
+        '<path d="M110 272h54l44-116 60 210 38-94h22" fill="none" stroke="#fff" stroke-width="28" '
+        'stroke-linecap="round" stroke-linejoin="round"/><circle cx="394" cy="272" r="22" fill="#fff"/>')
+
+
+def project_icon():
+    """A trace that stops, then one reply: the same picture in every theme."""
+    doc = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" '
+           'aria-labelledby="t">\n<title id="t">Internet Stability Monitor icon</title>\n' + ICON + "\n</svg>\n")
+    ET.fromstring(doc)
+    (OUT / "icon.svg").write_text(doc, encoding="utf-8")
+
+
 # --------------------------------------------------------------------------- hero
 def hero():
     def draw(t):
         rnd = random.Random(7)
-        x0, x1, step = 168, 612, 18
-        gap_a, gap_b = 372, 528                 # last point before the drop, first after
-        yi, yr = 122, 236                       # internet and router trace baselines
+        x0, x1, step = 160, 604, 12
+        gap_a, gap_b = 364, 520                 # last point before the drop, first after
+        yi, yr = 254, 362                       # internet and router trace baselines
         inet, router = [], []
         for x in range(x0, x1 + 1, step):
-            y = yi + rnd.uniform(-3, 3)
-            if 228 <= x <= 300:
-                y -= 46 * math.sin(math.pi * (x - 228) / 72)
+            y = yi + rnd.uniform(-4, 4)
+            if 220 <= x <= 292:
+                y -= 48 * math.sin(math.pi * (x - 220) / 72)
             inet.append((x, y))
-            router.append((x, yr + rnd.uniform(-1.2, 1.2)))
+            router.append((x, yr + rnd.uniform(-1.6, 1.6)))
         before = [p for p in inet if p[0] <= gap_a]
         after = [p for p in inet if p[0] >= gap_b]
-        spike = [p for p in inet if 228 <= p[0] <= 300]
-        xs = list(range(gap_a + step, gap_b, step))
+        spike = [p for p in inet if 220 <= p[0] <= 292]
+        xs = list(range(gap_a + 26, gap_b - 16, 26))
         bl, br = gap_a + 8, gap_b - 8
         mid = (bl + br) / 2
         tr = 'fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width='
-        use_text(t, "isp", "card", "Internet label on card")
-        use_text(t, "local", "card", "Router label on card")
-        use_text(t, "degraded", "card", "Spike label on card")
-        use_text(t, "outage", "card", "Outage label on card")
-        band = mix(t["outage"], t["card"], .07)
-        use_text(t, "outage", band, "no reply on outage band")
+        for fg, label in (("ink", "Hero title"), ("muted", "Hero sentence"), ("isp", "Internet label"),
+                          ("local", "Router label"), ("degraded", "Spike label"), ("outage", "Outage label")):
+            use_text(t, fg, "card", f"{label} on card")
+        band = mix(t["outage"], t["card"], .08)
         use_text(t, "local", band, "answers on outage band")
         return "\n".join([
-            f'<rect x="{bl}" y="74" width="{br-bl}" height="196" rx="12" fill="{band}"/>',
-            text(t, mid, 58, "Outage", 24, "outage", br - bl + 40, bold=True, anchor="middle"),
-            text(t, 264, 58, "Spike", 24, "degraded", 100, bold=True, anchor="middle"),
-            text(t, 24, yi + 9, "Internet", 26, "isp", x0 - 34, bold=True),
-            text(t, 24, yr + 9, "Router", 26, "local", x0 - 34, bold=True),
-            f'<polyline {tr}"3" stroke="{t["isp"]}" points="{pts(before)}"/>',
-            f'<polyline {tr}"4" stroke="{t["degraded"]}" points="{pts(spike)}"/>',
-            "".join(cross(x, yi, t["outage"], .7) for x in xs),
-            text(t, mid, 168, "no reply", 22, "outage", br - bl - 16, bold=True, anchor="middle"),
-            f'<polyline {tr}"3" stroke="{t["isp"]}" points="{pts(after)}"/>',
-            f'<polyline {tr}"3" stroke="{t["local"]}" points="{pts(router)}"/>',
-            text(t, mid, 212, "answers", 22, "local", br - bl - 16, bold=True, anchor="middle"),
-            # live dots: the ring is invisible in the static frame and pulses only when motion is allowed
-            "".join(f'<circle class="ring" cx="{x1}" cy="{y:.1f}" r="6" fill="{c}" opacity="0"/>'
-                    f'<circle cx="{x1}" cy="{y:.1f}" r="6" fill="{c}"/>'
-                    for y, c in ((after[-1][1], t["isp"]), (router[-1][1], t["local"]))),
-            f'<path d="M{mid:g} 270v20" stroke="{t["isp"]}" stroke-width="2.5"/>',
-            chip(t, mid, 312, "Verdict: ISP", "isp", 24, 44),
+            f'<g transform="translate(28 30) scale({76/512:.5f})">{ICON}</g>',
+            text(t, 124, 64, "Internet Stability Monitor", 32, "ink", 500, bold=True),
+            text(t, 124, 97, "Is it your network, or your ISP?", 24, "muted", 500),
+            f'<rect x="{bl}" y="196" width="{br-bl}" height="196" rx="14" fill="{band}"/>',
+            text(t, mid, 182, "Outage", 24, "outage", br - bl + 40, bold=True, anchor="middle"),
+            text(t, 256, 182, "Spike", 24, "degraded", 100, bold=True, anchor="middle"),
+            f'<polyline {tr}"3.5" stroke="{t["isp"]}" points="{pts(before)}"/>',
+            f'<polyline {tr}"4.5" stroke="{t["degraded"]}" points="{pts(spike)}"/>',
+            "".join(cross(x, yi, t["outage"], .8) for x in xs),
+            f'<polyline {tr}"3.5" stroke="{t["isp"]}" points="{pts(after)}"/>',
+            f'<polyline {tr}"3.5" stroke="{t["local"]}" points="{pts(router)}"/>',
+            text(t, mid, 336, "answers", 22, "local", br - bl - 16, bold=True, anchor="middle"),
+            # The cover hides what has not been measured yet. It has no width in the static frame.
+            f'<rect class="cover" x="{x0-8}" y="150" width="{x1-x0+26}" height="250" fill="{t["card"]}" transform="scale(0 1)"/>',
+            text(t, 28, yi + 9, "Internet", 26, "isp", x0 - 36, bold=True),
+            text(t, 28, yr + 9, "Router", 26, "local", x0 - 36, bold=True),
+            f'<g class="verdict"><path d="M{mid:g} 392v18" stroke="{t["isp"]}" stroke-width="2.5"/>',
+            chip(t, mid, 432, "Verdict: ISP", "isp", 24, 44) + "</g>",
         ])
 
-    css = ("@keyframes pulse{from{opacity:.5;transform:scale(1)}to{opacity:0;transform:scale(3.2)}}"
-           ".ring{transform-box:fill-box;transform-origin:center;animation:pulse 2.4s ease-out infinite}"
-           "@media (prefers-reduced-motion:reduce){.ring{animation:none}}")
-    svg("hero", 640, 352, "Internet Stability Monitor",
-        "Two latency traces, one for the internet and one for the router. The internet trace spikes, then "
-        "stops answering for several rounds, marked as failed probes in an outage band, while the router "
-        "keeps answering. The verdict is ISP.", draw, css)
+    css = ("@keyframes draw{from{transform:scaleX(1)}to{transform:scaleX(0)}}"
+           "@keyframes show{from{opacity:0}to{opacity:1}}"
+           ".cover{transform:scaleX(0);transform-box:fill-box;transform-origin:right;animation:draw 5s cubic-bezier(.3,.5,.4,1) .4s backwards}"
+           ".verdict{animation:show .7s ease-out 4.6s backwards}"
+           "@media (prefers-reduced-motion:reduce){.cover,.verdict{animation:none}}")
+    svg("hero", 640, 476, "Internet Stability Monitor",
+        "Is it your network, or your ISP? Two latency traces. The internet trace spikes, then stops answering for "
+        "several rounds, marked as failed probes in an outage band, while the router keeps answering. The verdict is ISP.",
+        draw, css)
 
 
 # --------------------------------------------------------------------------- icons (64 x 64 grid)
 S = 'fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"'
-S3 = S.replace('2.6', '3.2')
 
 
 def ico_laptop(t, c):
@@ -217,119 +233,6 @@ def ico_isp(t, c):
 def ico_globe(t, c):
     return (f'<g {S} stroke="{t[c]}"><circle cx="32" cy="32" r="21"/><ellipse cx="32" cy="32" rx="9" ry="21"/>'
             f'<path d="M11 32h42M15 21h34M15 43h34"/></g>')
-
-
-def ico_trace(t, c):
-    return (f'<g {S} stroke="{t[c]}"><path d="M8 38l5-3 4 4 4-15 4 13 4-2"/><path d="M46 37l4-3 6 2"/></g>'
-            + cross(37.5, 36, t["outage"], .45))
-
-
-def ico_timer(t, c):
-    return (f'<g {S} stroke="{t[c]}"><circle cx="32" cy="36" r="17"/><path d="M27 12h10M32 12v7M32 36l7-8"/>'
-            f'<path d="M47 19l3-3"/></g>')
-
-
-def ico_path(t, c):
-    return (f'<path d="M14 44L27 24 40 40 52 20" {S} stroke="{t[c]}"/>'
-            f'<circle cx="14" cy="44" r="5.5" fill="{t["local"]}"/><circle cx="27" cy="24" r="5.5" fill="{t["local"]}"/>'
-            f'<circle cx="40" cy="40" r="5.5" fill="{t["isp"]}"/><circle cx="52" cy="20" r="5.5" fill="{t["isp"]}"/>')
-
-
-def ico_gauge(t, c):
-    def arc(a0, a1, col):
-        r, cx, cy = 20, 32, 42
-        p = lambda a: (cx + r * math.cos(math.radians(a)), cy - r * math.sin(math.radians(a)))
-        (xa, ya), (xb, yb) = p(a0), p(a1)
-        return f'<path d="M{xa:.1f} {ya:.1f}A{r} {r} 0 0 1 {xb:.1f} {yb:.1f}" fill="none" stroke-width="4.5" stroke="{t[col]}"/>'
-    return (arc(180, 124, "healthy") + arc(118, 62, "degraded") + arc(56, 0, "outage")
-            + f'<path d="M32 42l9-11" {S} stroke="{t[c]}"/><circle cx="32" cy="42" r="3.2" fill="{t[c]}"/>')
-
-
-def ico_devices(t, c):
-    out = ""
-    for i, (x, y) in enumerate([(16, 22), (32, 22), (48, 22), (16, 42), (32, 42), (48, 42)]):
-        out += (f'<circle cx="{x}" cy="{y}" r="5.5" fill="none" stroke="{t[c]}" stroke-width="2.6"/>' if i == 5
-                else f'<circle cx="{x}" cy="{y}" r="6" fill="{t[c]}"/>')
-    return out
-
-
-def ico_bell(t, c):
-    return (f'<g {S} stroke="{t[c]}"><path d="M18 42V30a14 14 0 0 1 28 0v12l4 5H14z"/><path d="M27 52a5 5 0 0 0 10 0"/></g>'
-            f'<circle cx="46" cy="16" r="6" fill="{t["outage"]}"/>')
-
-
-def ico_download(t, c):
-    return f'<g {S3} stroke="{t[c]}"><path d="M32 12v26M21 28l11 11 11-11M15 48h34"/></g>'
-
-
-def ico_grid(t, c):
-    return "".join(f'<rect x="{x}" y="{y}" width="16" height="16" rx="4" fill="{t[col]}"/>'
-                   for (x, y), col in zip([(14, 14), (34, 14), (14, 34), (34, 34)],
-                                          ["local", "isp", "healthy", "degraded"]))
-
-
-def ico_split(t, c):
-    return (f'<path d="M32 12a20 20 0 0 0 0 40z" fill="{t["local"]}"/>'
-            f'<path d="M32 12a20 20 0 0 1 0 40z" fill="{t["isp"]}"/>')
-
-
-def ico_window(t, c):
-    return (f'<g {S} stroke="{t[c]}"><rect x="10" y="14" width="44" height="36" rx="5"/><path d="M10 23h44"/>'
-            f'<path d="M17 42l8-9 6 5 9-11 8 9" stroke-width="2.2"/></g>')
-
-
-def ico_box(t, c):
-    return (f'<g {S} stroke="{t[c]}"><path d="M32 10l20 10v24L32 54 12 44V20z"/><path d="M12 20l20 10 20-10M32 30v24"/></g>')
-
-
-def ico_sliders(t, c):
-    return (f'<g {S} stroke="{t[c]}"><path d="M14 20h36M14 32h36M14 44h36"/></g>'
-            + "".join(f'<circle cx="{x}" cy="{y}" r="5" fill="{t[c]}"/>'
-                      for x, y in ((24, 20), (42, 32), (30, 44))))
-
-
-def ico_shield(t, c):
-    return (f'<g {S} stroke="{t[c]}"><path d="M32 10l18 7v13c0 12-8 20-18 24-10-4-18-12-18-24V17z"/>'
-            f'<path d="M25 32l5 5 9-10" stroke-width="3"/></g>')
-
-
-def ico_wrench(t, c):
-    return (f'<g {S3} stroke="{t[c]}"><path d="M40 14a10 10 0 0 0-11 13L14 42a4 4 0 0 0 6 6l15-15'
-            f'a10 10 0 0 0 13-11l-6 6-6-2-2-6z"/></g>')
-
-
-def ico_tick(t, c):
-    return f'<g {S3} stroke="{t[c]}"><circle cx="32" cy="32" r="20"/><path d="M23 32l6 6 12-13"/></g>'
-
-
-def ico_doc(t, c):
-    return (f'<g {S} stroke="{t[c]}"><path d="M18 10h20l10 10v34H18z"/><path d="M38 10v10h10M24 32h16M24 41h16"/></g>')
-
-
-def icon(name, glyph, colour, label, chip_pad=0):
-    """A 64 x 64 tile in a tint of its meaning colour (opaque, mixed against the page),
-    plus chip_pad units of transparent space on the right when it sits before heading text."""
-    w = 64 + chip_pad
-
-    def draw(t):
-        base = t["ink"] if colour == "ink" else t[colour]
-        tint = mix(base, t["page"], .07 if colour == "ink" else .16)
-        return (f'<rect width="64" height="64" rx="16" fill="{tint}"/>' + glyph(t, colour))
-    svg(name, w, 64, label, f"{label} icon", draw, card=False)
-
-
-FEATURES = [  # file name, glyph, meaning colour
-    ("feature-latency", ico_trace, "ink"), ("feature-timing", ico_timer, "ink"),
-    ("feature-path", ico_path, "ink"), ("feature-speed", ico_gauge, "ink"),
-    ("feature-devices", ico_devices, "local"), ("feature-outages", ico_bell, "ink"),
-]
-SECTIONS = [  # file name, glyph, meaning colour (green = get going, blue = your side, orange = caution, red = problems)
-    ("section-install", ico_download, "healthy"), ("section-features", ico_grid, "ink"),
-    ("section-verdict", ico_split, "ink"), ("section-screens", ico_window, "ink"),
-    ("section-how", ico_box, "local"), ("section-settings", ico_sliders, "local"),
-    ("section-security", ico_shield, "degraded"), ("section-trouble", ico_wrench, "outage"),
-    ("section-tests", ico_tick, "healthy"), ("section-license", ico_doc, "ink"),
-]
 
 
 def tile(t, x, y, glyph, colour, size=72):
@@ -393,59 +296,49 @@ def explainer():
 
 # --------------------------------------------------------------------------- architecture
 def architecture():
-    W, BW, BH, CX = 640, 270, 140, (36, 334)
-    RY = (78, 246, 414)
+    W, L, R, BW, FULL = 640, 40, 330, 270, 560   # card width, left and right column, column and full box width
 
     def draw(t):
         box_bg = mix(t["ink"], t["card"], .05)
-        use_text(t, "ink", box_bg, "box text on box")
-        use_text(t, "muted", box_bg, "box captions on box")
-        use_text(t, "muted", "card", "container caption on card")
-        pill = mix(t["ink"], box_bg, .1)
-        use_text(t, "ink", pill, "port on port pill")
-        use_text(t, "page", "ink", "Grafana port on primary pill")
+        hub_bg = mix(t["local"], t["card"], .12)
+        for fg, bg, label in (("ink", box_bg, "box text on box"), ("muted", box_bg, "box captions on box"),
+                              ("ink", hub_bg, "Prometheus title"), ("muted", hub_bg, "Prometheus captions"),
+                              ("muted", "card", "captions on card"), ("ink", "card", "names on card")):
+            use_text(t, fg, bg, label)
 
-        def box(col, row, title, port, lines, primary=False):
-            x, y = CX[col], RY[row]
-            pw = est(port, 22, mono=True) + 24
-            s = (f'<rect x="{x}" y="{y}" width="{BW}" height="{BH}" rx="14" fill="{box_bg}" '
-                 f'stroke="{t["ink"] if primary else t["line"]}" stroke-width="{2 if primary else 1.5}"/>'
-                 + text(t, x + 18, y + 36, title, 24, "ink", BW - 36, bold=True)
-                 + f'<rect x="{x+16}" y="{y+48}" width="{pw:g}" height="30" rx="15" fill="{t["ink"] if primary else pill}"/>'
-                 + text(t, x + 16 + pw / 2, y + 70, port, 22, "page" if primary else "ink",
-                        pw, mono=True, anchor="middle"))
-            for j, ln in enumerate(lines):
-                s += text(t, x + 18, y + 104 + j * 26, ln, 22, "muted", BW - 30)
-            return s
+        def box(x, y, w, h, title, port, lines, bg=box_bg, edge="line"):
+            s = (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="16" fill="{bg}" stroke="{t[edge]}" stroke-width="1.5"/>'
+                 + text(t, x + 20, y + 38, title, 24, "ink", w - 40 - est(port, 22, mono=True), bold=True)
+                 + text(t, x + w - 20, y + 38, port, 22, "muted", 90, mono=True, anchor="end"))
+            return s + "".join(text(t, x + 20, y + 72 + j * 28, ln, 22, "muted", w - 30) for j, ln in enumerate(lines))
 
-        def arr(d, x, y, horizontal=True):
-            """Line d ending at (x, y), with a chevron pointing right (or down)."""
-            head = f'M{x-8} {y-8}l8 8-8 8' if horizontal else f'M{x-8} {y-8}l8 8 8-8'
-            return (f'<path d="{d}" fill="none" stroke="{t["muted"]}" stroke-width="2.2"/>'
-                    f'<path d="{head}" fill="none" stroke="{t["muted"]}" stroke-width="2.2" '
+        def down(x, y0, y1):
+            return (f'<path d="M{x} {y0}V{y1-2}M{x-8} {y1-10}l8 8 8-8" fill="none" stroke="{t["muted"]}" stroke-width="2.2" '
                     f'stroke-linecap="round" stroke-linejoin="round"/>')
-        mid_gap = (CX[0] + BW + CX[1]) / 2
+
         return "\n".join([
-            text(t, 24, 44, "One container, five programs (supervisord)", 22, "muted", W - 48, bold=True),
-            f'<rect x="16" y="60" width="{W-32}" height="{RY[2]+BH+18-60}" rx="18" fill="none" stroke="{t["muted"]}" '
-            f'stroke-width="1.5" stroke-dasharray="6 6"/>',
-            box(0, 0, "Monitor", ":8000", ["ping, DNS, HTTP,", "path, speed test"]),
-            box(1, 0, "Prometheus", ":9090", ["scrapes every 15 s", "keeps 30 days"]),
-            box(0, 1, "Network scan", ":8001", ["devices, open ports"]),
-            box(1, 1, "Grafana", ":3000", ["the dashboard:", "open this one"], primary=True),
-            box(0, 2, "Settings page", ":8080", ["edits .env, restarts", "what changed"]),
-            box(1, 2, "Data volume", "/data", ["history, outage log"]),
-            arr(f"M{CX[0]+BW} {RY[0]+50}H{CX[1]}", CX[1], RY[0] + 50),
-            arr(f"M{CX[0]+BW} {RY[1]+70}H{mid_gap}V{RY[0]+110}H{CX[1]}", CX[1], RY[0] + 110),
-            arr(f"M{CX[1]+BW/2} {RY[0]+BH}V{RY[1]}", CX[1] + BW / 2, RY[1], horizontal=False),
+            text(t, L + BW / 2, 48, "Router and internet", 24, "ink", BW, bold=True, anchor="middle"),
+            text(t, R + BW / 2, 48, "Your devices", 24, "ink", BW, bold=True, anchor="middle"),
+            down(L + BW / 2, 62, 134), down(R + BW / 2, 62, 134),
+            f'<rect x="20" y="98" width="600" height="554" rx="24" fill="none" stroke="{t["line"]}" stroke-width="2"/>',
+            box(L, 136, BW, 122, "Monitor", ":8000", ["ping, DNS, HTTP,", "trace, speed test"]),
+            box(R, 136, BW, 122, "Scanner", ":8001", ["nmap, mDNS,", "SSDP, DHCP"]),
+            down(L + BW / 2, 258, 296), down(R + BW / 2, 258, 296),
+            box(L, 298, FULL, 122, "Prometheus", ":9090", ["reads both every 15 s, keeps 30 days;", "its rules decide: network or ISP"], hub_bg, "local"),
+            down(L + BW / 2, 420, 458), down(R + BW / 2, 420, 458),
+            box(L, 460, BW, 94, "Grafana", ":3000", ["the dashboard"]),
+            box(R, 460, BW, 94, "Web page", ":8080", ["status, settings"]),
+            box(L, 572, FULL, 58, "Volume", "/data", []),
+            text(t, L + 128, 610, "metrics, outage log", 22, "muted", 320),
+            text(t, W / 2, 686, "One container; supervisord runs all five", 22, "muted", 600, anchor="middle"),
         ])
 
-    svg("architecture", W, RY[2] + BH + 52, "How it runs",
-        "One Docker container. supervisord runs five programs: the monitor (ping, DNS, HTTP, path and speed "
-        "test, metrics on port 8000) and the network scan (devices and open ports, port 8001) feed Prometheus "
-        "(port 9090, scrapes every 15 seconds, keeps 30 days), which feeds Grafana (the dashboard, port 3000). "
-        "The settings page (port 8080) edits .env and restarts what changed. History and the outage log live "
-        "in the data volume at /data.", draw)
+    svg("architecture", W, 712, "How it runs",
+        "One Docker container. supervisord runs five programs. The monitor (port 8000) probes the router and the internet "
+        "with ping, DNS, HTTP, a trace and a speed test. The scanner (port 8001) finds devices with nmap, mDNS, SSDP and DHCP. "
+        "Prometheus (port 9090) reads both every 15 seconds, keeps 30 days, and its rules decide whether a fault is in the local "
+        "network or at the ISP. Grafana (port 3000) shows the dashboard and a small web page (port 8080) shows status and "
+        "settings; both read Prometheus. Metrics and the outage log live in the volume at /data.", draw)
 
 
 # --------------------------------------------------------------------------- tokens.json
@@ -467,9 +360,7 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     for old in OUT.glob("*.svg"):      # every SVG here is generated; drop ones no longer drawn
         old.unlink()
-    hero(); explainer(); architecture()
-    for name, glyph, colour in FEATURES + SECTIONS:
-        icon(name, glyph, colour, name.split("-", 1)[1].capitalize(), chip_pad=14 if name.startswith("section") else 0)
+    project_icon(); hero(); explainer(); architecture()
     write_tokens()
     print(f"{len(list(OUT.glob('*.svg')))} SVGs, min text contrast "
           f"{min(TEXT_PAIRS.values())}:1 -> {OUT}")

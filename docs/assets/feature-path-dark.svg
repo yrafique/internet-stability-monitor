@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t d">
-<title id="t">Path</title>
-<desc id="d">Path icon</desc>
-<rect width="64" height="64" rx="16" fill="#1c2026"/><path d="M14 44L27 24 40 40 52 20" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke="#e6edf3"/><circle cx="14" cy="44" r="5.5" fill="#5794f2"/><circle cx="27" cy="24" r="5.5" fill="#5794f2"/><circle cx="40" cy="40" r="5.5" fill="#b877d9"/><circle cx="52" cy="20" r="5.5" fill="#b877d9"/>
-</svg>
