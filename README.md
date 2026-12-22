@@ -6,7 +6,7 @@
 </h1>
 
 <p align="center">
-  <a href="https://github.com/yrafique/Network-Tools-Home-Connection-Monitor/actions/workflows/tests.yml"><img src="https://github.com/yrafique/Network-Tools-Home-Connection-Monitor/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/yrafique/internet-stability-monitor/actions/workflows/tests.yml"><img src="https://github.com/yrafique/internet-stability-monitor/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-0A84FF" alt="Licence: MIT"></a>
   <a href="docs/install.md"><img src="https://img.shields.io/badge/runs_on-Linux_%C2%B7_Raspberry_Pi_%C2%B7_macOS_%C2%B7_Windows-555" alt="Runs on Linux, Raspberry Pi, macOS and Windows"></a>
 </p>
@@ -61,8 +61,8 @@ network is down, the internet is shown as unknown, never as down.
 You need Docker 24 or later with Compose v2.
 
 ```bash
-git clone https://github.com/yrafique/Network-Tools-Home-Connection-Monitor.git
-cd Network-Tools-Home-Connection-Monitor
+git clone https://github.com/yrafique/internet-stability-monitor.git
+cd internet-stability-monitor
 cp .env.example .env        # then set GATEWAY_IP to your router's address
 docker compose up -d
 ```

@@ -9,7 +9,7 @@
 | Disk and memory | about 1 GB of disk and 0.7 GB of RAM |
 
 ```bash
-git clone https://github.com/yrafique/Network-Tools-Home-Connection-Monitor.git internet-stability-monitor
+git clone https://github.com/yrafique/internet-stability-monitor.git internet-stability-monitor
 cd internet-stability-monitor
 cp .env.example .env        # Windows: copy .env.example .env
 # edit .env: set GATEWAY_IP to your router's IP (see below)
