@@ -31,23 +31,28 @@ from a hosted runner is unreliable. DNS and HTTP probes still use the real inter
 
 ## README images and screenshots
 
-- `python3 docs/assets/build_assets.py` rewrites every SVG in `docs/assets/` (icon, hero and diagrams, light and
-  dark) and `docs/assets/tokens.json`. It fails if an SVG is not well-formed, if a text run might
-  not fit its space or if any text is below 4.5:1 contrast.
-- `NODE_PATH=tests/grafana/node_modules node docs/assets/frame.js raw.png docs/screenshots/<name>.png` frames a
-  screenshot (first: `cd tests/grafana && npm ci && npx playwright install chromium`).
+`python3 docs/assets/build_assets.py` rewrites every SVG in `docs/assets/` (icon, hero, event log and diagrams; light and
+dark; wide and phone) and `docs/assets/tokens.json`. It fails if an SVG is not well-formed, if a text run might not fit its
+space or if any text is below 4.5:1 contrast.
 
 ### Screenshots from sample data
 
-The dashboard screenshots show made-up data, so no real home network appears in them. `docs/assets/sample_data.py`
-writes one week of metrics with a fixed random seed, example addresses and six invented outages.
+The screenshots show made-up data, so no real home network appears in them.
 
-1. `python3 docs/assets/sample_data.py` writes the metrics (see its docstring for the arguments).
-2. `promtool tsdb create-blocks-from openmetrics` turns them into Prometheus blocks in an empty `/data/prometheus`.
-3. `promtool tsdb create-blocks-from rules` fills in the recording rules. A rule that reads another rule needs that
-   one's blocks first, so run them in dependency order.
-4. Start the image on that volume without the monitor and scanner programs, and open the dashboard at 1320 px wide,
-   2x scale, UTC, once in each theme.
+```bash
+docs/assets/run_sample.sh          # about 5 minutes; prints when the last sample outage starts
+python3 docs/assets/shoot.py       # while that outage is open; needs playwright and Pillow
+docker rm -f ism-sample && docker volume rm ism-sample-data
+```
+
+1. `sample_data.py` writes one week of metrics with a fixed random seed, example addresses and six invented outages.
+2. `run_sample.sh` loads them into an empty Prometheus with `promtool`, evaluates the real `rules.yml` over them, and starts
+   the image on that volume as `ism-sample`, on ports 13000 and 18080. The monitor and scanner programs are left out, so
+   it probes and scans nothing.
+3. `sample_log.py` feeds the same week to the app's own `OutageLog`, which writes the event log. The event log picture is
+   drawn from its closed outages:
+   `docker exec ism-sample cat /data/outages.jsonl | jq -c 'select(.scope and .event=="outage_end")' > docs/assets/event-log.jsonl`
+4. `shoot.py` captures the pages at 2x or 3x in both themes and puts them in a frame that says "sample data".
 
 ## Repository layout
 

@@ -24,12 +24,12 @@ macOS and Windows (Docker Desktop). Prometheus keeps 30 days of history.
 
 ## Local network or ISP?
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/local-or-isp-dark.svg">
-    <img src="assets/local-or-isp-light.svg" width="640" alt="The monitor pings the router, and pings 1.1.1.1, 8.8.8.8 and 9.9.9.9 and times DNS and HTTP on the internet side. Router and internet answer: all good. Router answers, internet does not: ISP. Router does not answer: local network, and the internet cannot be judged.">
-  </picture>
-</p>
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/decision-phone-dark.svg">
+  <source media="(max-width: 600px)" srcset="assets/decision-phone-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/decision-dark.svg">
+  <img src="assets/decision-light.svg" width="100%" alt="Each 30 second round is judged in order. If the router does not answer, it is your network, and the internet side is on hold. If any internet target answers, the internet is up. If none does and the router lost at least half its pings, it is your network; otherwise it is the ISP. Three failures in a row open an outage, dated back to the first; the first reply closes it. If no round finishes for 60 seconds the data is blanked and shown as no data, never as down.">
+</picture>
 
 The monitor pings your router as well as the internet, so it can tell whose side a problem is on.
 
@@ -41,7 +41,7 @@ The monitor pings your router as well as the internet, so it can tell whose side
 - An outage opens after 3 failed rounds in a row (a round runs every 30 seconds by default), and its start is dated back to
   the first failed round.
 
-<sub>Colours in the diagrams: blue is your side (local network), violet the ISP's, green healthy, orange degraded or caution, red an outage or a problem. Every colour also comes with a word or a symbol.</sub>
+<sub>Colours in the pictures: blue is your side (local network), violet the ISP's, green healthy, orange degraded or caution, red an outage or a problem. Every colour also comes with a word or a symbol.</sub>
 
 ## Pages and ports
 

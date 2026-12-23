@@ -1,0 +1,6 @@
+{"event":"outage_end","scope":"internet","start":1797536070.0,"end":1797536370.0,"duration_seconds":300.0,"start_iso":"2026-12-17T19:34:30+00:00","end_iso":"2026-12-17T19:39:30+00:00"}
+{"event":"outage_end","scope":"lan","start":1797615270.0,"end":1797615930.0,"duration_seconds":660.0,"start_iso":"2026-12-18T17:34:30+00:00","end_iso":"2026-12-18T17:45:30+00:00"}
+{"event":"outage_end","scope":"internet","start":1797784470.0,"end":1797784890.0,"duration_seconds":420.0,"start_iso":"2026-12-20T16:34:30+00:00","end_iso":"2026-12-20T16:41:30+00:00"}
+{"event":"outage_end","scope":"internet","start":1797921270.0,"end":1797922110.0,"duration_seconds":840.0,"start_iso":"2026-12-22T06:34:30+00:00","end_iso":"2026-12-22T06:48:30+00:00"}
+{"event":"outage_end","scope":"lan","start":1797977070.0,"end":1797977610.0,"duration_seconds":540.0,"start_iso":"2026-12-22T22:04:30+00:00","end_iso":"2026-12-22T22:13:30+00:00"}
+{"event":"outage_end","scope":"internet","start":1798006950.0,"end":1798008510.0,"duration_seconds":1560.0,"start_iso":"2026-12-23T06:22:30+00:00","end_iso":"2026-12-23T06:48:30+00:00"}
