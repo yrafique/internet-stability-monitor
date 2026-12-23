@@ -9,7 +9,7 @@ No real network appears in them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/home-dark.webp">
-  <img src="screenshots/home-light.webp" width="100%" alt="The home page on a desktop and a phone during a sample outage: the verdict The problem is at your ISP, a two-part path with a gap in the ISP half, packet loss and the last outage. Sample data.">
+  <img src="screenshots/home-light.webp" width="100%" alt="The home page on a desktop and a phone during a sample outage: the verdict The problem is at your ISP, a two-part path with a gap in the ISP half, latency shown as No reply, packet loss and the last outage. Sample data.">
 </picture>
 
 <sub>The home page on port 8080 says in one line whether the internet works. Further down it checks your setup. Sample data.</sub>

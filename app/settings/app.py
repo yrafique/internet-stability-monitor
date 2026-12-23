@@ -549,6 +549,7 @@ def build_status() -> dict:
         "state": state,
         "latency_ms": _num(r["rtt"]) if live else None,
         "loss_ratio": _num(r["loss"]) if live else None,
+        "no_reply": live and _num(r["rtt"]) is None and _num(r["loss"]) is not None,  # probes ran, none came back
         "outage_active": None if active is None else active == 1,
         "seconds_since_outage": _num(r["since"]),
     }

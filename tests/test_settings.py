@@ -234,7 +234,7 @@ class HomeTest(Base):
             r = self.c.get("/api/status", **self.GET)
         d = r.get_json()
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(d["status"], {"state": "unknown", "latency_ms": None, "loss_ratio": None,
+        self.assertEqual(d["status"], {"state": "unknown", "latency_ms": None, "loss_ratio": None, "no_reply": False,
                                        "outage_active": None, "seconds_since_outage": None})
         self.assertEqual(d["setup"]["data"]["state"], "attention")  # container is not new, Prometheus silent
         self.assertEqual(d["setup"]["router"]["state"], "unknown")
@@ -266,6 +266,14 @@ class HomeTest(Base):
         stale = self.status(fresh=[({}, 0)])
         self.assertEqual((stale["status"]["state"], stale["status"]["latency_ms"]), ("unknown", None))
         self.assertEqual(stale["setup"]["data"]["state"], "attention")
+
+    def test_failed_probes_say_no_reply_and_missing_ones_no_data(self):
+        outage = self.status(rtt=[], loss=[({}, 0.83)], all_down=[({}, 1)], any_up=[])["status"]
+        self.assertEqual((outage["state"], outage["latency_ms"], outage["no_reply"]), ("isp", None, True))
+        self.assertFalse(self.status(rtt=[], loss=[])["status"]["no_reply"])   # nothing measured yet
+        self.assertFalse(self.status(rtt=[], loss=[({}, 0.83)], fresh=[({}, 0)])["status"]["no_reply"])  # old data
+        self.assertFalse(self.status()["status"]["no_reply"])                  # a normal reply
+        self.assertIn("s.no_reply ? 'No reply' : 'No data yet'", self.c.get("/", **self.GET).get_data(as_text=True))
 
     def test_no_gateway_needs_attention(self):
         d = self.status(gateway=[])  # .env has no GATEWAY_IP and the monitor found none

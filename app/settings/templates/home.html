@@ -126,7 +126,7 @@
     seg('seg-isp', st[4], severity);
 
     var live = s.state !== 'unknown';
-    setText($('latency'), live && s.latency_ms !== null ? Math.round(s.latency_ms) + ' ms' : 'No data yet');
+    setText($('latency'), live && s.latency_ms !== null ? Math.round(s.latency_ms) + ' ms' : s.no_reply ? 'No reply' : 'No data yet');
     setText($('loss'), live && s.loss_ratio !== null ? (s.loss_ratio * 100).toFixed(s.loss_ratio && s.loss_ratio < 0.1 ? 1 : 0) + ' %' : 'No data yet');
     setText($('outage'), s.outage_active === true ? 'Happening now'
       : s.outage_active === null ? 'No data yet'
